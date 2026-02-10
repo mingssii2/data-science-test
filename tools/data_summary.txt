@@ -1,0 +1,146 @@
+--- Analyzing dh_causal_lookup.csv ---
+Shape: (351372, 6)
+
+Columns and Types:
+upc              int64
+store            int64
+week             int64
+feature_desc    object
+display_desc    object
+geography        int64
+dtype: object
+
+Missing Values:
+upc             0
+store           0
+week            0
+feature_desc    0
+display_desc    0
+geography       0
+dtype: int64
+
+Sample Data (First 3 rows):
+          upc  ...  geography
+0  7680850108  ...          1
+1  5100001212  ...          1
+2  5100002792  ...          1
+
+[3 rows x 6 columns]
+
+Unique Values (for object/low cardinality cols):
+feature_desc: 8 unique values
+  Values: ['Wrap Interior Feature' 'Wrap Back Feature' 'Interior Page Feature'
+ 'Not on Feature' 'Interior Page Line Item' 'Wrap Front Feature'
+ 'Front Page Feature' 'Back Page Feature']
+display_desc: 11 unique values
+geography: 2 unique values
+  Values: [1 2]
+
+==================================================
+
+--- Analyzing dh_product_lookup.csv ---
+Shape: (927, 5)
+
+Columns and Types:
+upc                     int64
+product_description    object
+commodity              object
+brand                  object
+product_size           object
+dtype: object
+
+Missing Values:
+upc                    0
+product_description    0
+commodity              0
+brand                  0
+product_size           0
+dtype: int64
+
+Sample Data (First 3 rows):
+         upc  ... product_size
+0  111112360  ...        25 OZ
+1  566300023  ...        40 OZ
+2  566300028  ...        19 OZ
+
+[3 rows x 5 columns]
+
+Unique Values (for object/low cardinality cols):
+product_description: 872 unique values
+commodity: 4 unique values
+  Values: ['pasta sauce' 'syrups' 'pasta' 'pancake mixes']
+brand: 131 unique values
+product_size: 146 unique values
+
+==================================================
+
+--- Analyzing dh_store_lookup.csv ---
+Shape: (387, 2)
+
+Columns and Types:
+store             int64
+store_zip_code    int64
+dtype: object
+
+Missing Values:
+store             0
+store_zip_code    0
+dtype: int64
+
+Sample Data (First 3 rows):
+   store  store_zip_code
+0      1           37865
+1      2           30084
+2      3           30039
+
+Unique Values (for object/low cardinality cols):
+
+==================================================
+
+--- Analyzing dh_transactions.csv ---
+Shape: (5197681, 11)
+
+Columns and Types:
+upc                      int64
+dollar_sales           float64
+units                    int64
+time_of_transaction      int64
+geography                int64
+week                     int64
+household                int64
+store                    int64
+basket                   int64
+day                      int64
+coupon                   int64
+dtype: object
+
+Missing Values:
+upc                    0
+dollar_sales           0
+units                  0
+time_of_transaction    0
+geography              0
+week                   0
+household              0
+store                  0
+basket                 0
+day                    0
+coupon                 0
+dtype: int64
+
+Sample Data (First 3 rows):
+          upc  ...  coupon
+0  7680850106  ...       0
+1  3620000470  ...       0
+2  1800028064  ...       0
+
+[3 rows x 11 columns]
+
+Unique Values (for object/low cardinality cols):
+geography: 2 unique values
+  Values: [2 1]
+coupon: 2 unique values
+  Values: [0 1]
+
+==================================================
+

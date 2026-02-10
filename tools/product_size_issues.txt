@@ -1,0 +1,133 @@
+Standard: 796, Non-standard: 131
+
+size=[26 OUNCE] | desc=[BARILLA SWT PEPPER/GARLIC] | com=pasta sauce
+size=[KH# 71916] | desc=[BOVES RSTD GRL SCE 26 OZ] | com=pasta sauce
+size=[N     1 LB] | desc=[CREAMETTE ELBOW MACARONI] | com=pasta
+size=[N     1 LB] | desc=[CREAMETTE VERMICELLI] | com=pasta
+size=[1 LB] | desc=[CREAMETTE ROTINI RAINBOW] | com=pasta
+size=[1 LB] | desc=[CRMET EGG NOODLES-WIDE] | com=pasta
+size=[16  Z] | desc=[CREAMETTE LASAGNA MACR] | com=pasta
+size=[1 LB] | desc=[CREAMETTE SHELL MEDIUM] | com=pasta
+size=[2 LB] | desc=[CREAMETTE SPAGHETTI] | com=pasta
+size=[1.5 LB] | desc=[BRUCES SWT POT PANCK MX] | com=pancake mixes
+size=[ ] | desc=[H J PANCK BTRMLK COMP MIX] | com=pancake mixes
+size=[ ] | desc=[H J BUTTERMILK PANCK MIX] | com=pancake mixes
+size=[ ] | desc=[H J PANCK MX EX LITE COMP] | com=pancake mixes
+size=[12 FL OZ] | desc=[BRER RABBIT\DARK MOLASSES] | com=syrups
+size=[KH# 8652] | desc=[DECECCO CAPELLINI    16OZ] | com=pasta
+size=[KH# 8651] | desc=[DECECCO SPAGHETTINI  16OZ] | com=pasta
+size=[KH# 8623] | desc=[DECECCO SPAGHETTI    16OZ] | com=pasta
+size=[1 LB] | desc=[DE CECCO PASTA RIGATONI] | com=pasta
+size=[KH# 13384] | desc=[DECECCO FUSILLI      16OZ] | com=pasta
+size=[KH# 8525] | desc=[DECECCO PENNE REGATE 16OZ] | com=pasta
+size=[KH# 8627] | desc=[DECECCO PENNE RIGATE 16OZ] | com=pasta
+size=[31 1/2 OZ] | desc=[ANNARINO MUSHROOM SAUCE] | com=pasta sauce
+size=[##########] | desc=[LA RUSSA REGULAR EGG NOODLE PL] | com=pasta
+size=[##########] | desc=[VITA SPELT WHOLE GRAIN EGG NOO] | com=pasta
+size=[1 LB] | desc=[MUELLER SPAGHETTI] | com=pasta
+size=[1 LB] | desc=[MUELLER VERMICELLI] | com=pasta
+size=[1 LB] | desc=[MUELLER LASAGNE] | com=pasta
+size=[2 LB] | desc=[MUELLER REG SPAGHETTI] | com=pasta
+size=[3LB] | desc=[MUELLER ELBO MACARO] | com=pasta
+size=[1 LB] | desc=[MUELLER O/F EGG NDL WIDE] | com=pasta
+size=[2 LB] | desc=[AUNT JEM ORIGINAL PANCAKE MIX] | com=pancake mixes
+size=[1 LB] | desc=[A J BTRMLK COMP PNCK MIX] | com=pancake mixes
+size=[##########] | desc=[TREE OF LIFE REGULAR BLACKSTRA] | com=syrups
+size=[##########] | desc=[TREE OF LIFE REGULAR BLACKSTRA] | com=syrups
+size=[6 1/2 OZ] | desc=[WHT LILY BLUBRY PNCK MIX] | com=pancake mixes
+size=[CR   16 OZ] | desc=[SUGAR BUSTER SPIRALS] | com=pasta
+size=[P     1 LB] | desc=[SAN GRGO THIN SPAGHETTI] | com=pasta
+size=[P    16 OZ] | desc=[SAN GIORGIO VERMICELI] | com=pasta
+size=[1 LB] | desc=[SAN GIORGIO ROTELLE] | com=pasta
+size=[1 LB] | desc=[SAN GRGO ACINI DI PEPE] | com=pasta
+size=[1 LB] | desc=[SAN GRGO ROTINI] | com=pasta
+size=[1 LB] | desc=[SAN GRGO RIPPLED LASAGNA] | com=pasta
+size=[2 LB] | desc=[SAN GRGO SPAGHETTI] | com=pasta
+size=[2 LB] | desc=[S G SPAGHETTINI] | com=pasta
+size=[P    12 OZ] | desc=[SAN GRGO FETTUCCINI NDLS] | com=pasta
+size=[26 OZ.] | desc=[RAGU SPAG SCE GRN PEPP&MU] | com=pasta sauce
+size=[6 LB 11 OZ] | desc=[RAGU TRAD SPAGH SCE PLAIN] | com=pasta sauce
+size=[45 OZ PET] | desc=[RAGU MEAT SPAGHETTI SAUCE] | com=pasta sauce
+size=[45 OZ PET] | desc=[RAGU SUPER MUSHRM SPGH SC] | com=pasta sauce
+size=[45 OZ.] | desc=[RAGU HEARTY ITAL TOM SCE] | com=pasta sauce
+size=[P    24 OZ] | desc=[SPRNG TREE SF MAPLE SYRUP] | com=syrups
+size=[1 LB] | desc=[COLAVITA WIDE NEST] | com=pasta
+size=[1 LB] | desc=[COLAVITA ELBO MACR ASST] | com=pasta
+size=[12.00Z] | desc=[LUND SWEDE PANCAKE MIX] | com=pancake mixes
+size=[P    24 OZ] | desc=[LOG CABIN SYRUP REG] | com=syrups
+size=[P    24 OZ] | desc=[LOG CABIN SYRUP REG] | com=syrups
+size=[24 FL OZ] | desc=[COUNTRY KITCHEN\ LITE 64] | com=syrups
+size=[24 FL OZ] | desc=[CNTRY KITCHEN\BTTER SYRUP] | com=syrups
+size=[##########] | desc=[LOG CABIN MAPLE PANCAKE/WAFFLE] | com=syrups
+size=[36 FL OZ] | desc=[MRS BUTTERWORTH\LT SYRUP] | com=syrups
+size=[2 LB] | desc=[M BTTRW BMC MIX PP1.69] | com=pancake mixes
+size=[GAL] | desc=[KARO RED SYRUP] | com=syrups
+size=[2 LB] | desc=[ORZO ITALPASTA] | com=pasta
+size=[KH# 61780] | desc=[PATSYS PUTTANESCA SCE 24Z] | com=pasta sauce
+size=[KH# 61779] | desc=[PATSYS VODKA SAUCE 24 OZ] | com=pasta sauce
+size=[11.6] | desc=[PATSY RSTD YLW/RED PEPPER] | com=pasta sauce
+size=[11.6] | desc=[PATSY ROASTED EGGPLANT] | com=pasta sauce
+size=[KH# 69333] | desc=[PATSY ROASTED ONION 12 OZ] | com=pasta sauce
+size=[1 LB] | desc=[ARLOWE SPAG NOTTA PASTA] | com=pasta
+size=[1 LB] | desc=[NOTTA PASTA LINGUINE] | com=pasta
+size=[P     1 LB] | desc=[NOTTA PASTA FETTUCCINE] | com=pasta
+size=[KH# 6862] | desc=[DA VINCI LASAGNA 16 OZ] | com=pasta
+size=[1 LB] | desc=[DA VINCI FETTUCCINE] | com=pasta
+size=[1 LB] | desc=[DA VINCI SPAG/VERMICELLI] | com=pasta
+size=[P    16 OZ] | desc=[DA VINCI RIGATONI] | com=pasta
+size=[1 LB] | desc=[DA VINCI FUSILLI SPRINGS] | com=pasta
+size=[1 LB] | desc=[DA VINCI ROSE MARIA ORZO] | com=pasta
+size=[1 LB] | desc=[DA VINCI FARFALLE MEDIA B] | com=pasta
+size=[1 LB] | desc=[DA VINCI ROTINI] | com=pasta
+size=[P    12 OZ] | desc=[DA VINCI JUMBO SHELLS] | com=pasta
+size=[1 LB] | desc=[DAVINCI ANGEL HAIR NESTS] | com=pasta
+size=[1 LB] | desc=[DA VINCI ITL ORG FETTUCIN] | com=pasta
+size=[1 LB] | desc=[DA VINCI ITL ORG PENNE] | com=pasta
+size=[P     1 LB] | desc=[DA VINCI ITL ORG ROTINI] | com=pasta
+size=[1 LB] | desc=[DA VINCI ITL ORG BOWTIES] | com=pasta
+size=[KH# 2793] | desc=[ANTOINES CAVATAPPI 12 OZ] | com=pasta
+size=[SO   16 OZ] | desc=[RONZONI CAPELLINI] | com=pasta
+size=[1 LB] | desc=[RONZONI LINGUINE NO 17] | com=pasta
+size=[1 LB] | desc=[RONZONI ORZO NO 47] | com=pasta
+size=[CR   16 OZ] | desc=[RONZONI BOW TIES] | com=pasta
+size=[1 LB] | desc=[RONZONI CURLY LASAGNE NO] | com=pasta
+size=[P    12 OZ] | desc=[H M WHL WHEAT FETTUCCINI] | com=pasta
+size=[NO TAG] | desc=[HODG MILL WHO WHT SPIRALS] | com=pasta
+size=[N    16 OZ] | desc=[HOD MILL VEGGIE ROTINI] | com=pasta
+size=[KH# 20749] | desc=[H M WHL WHT RADIATORE 16Z] | com=pasta
+size=[2 LB] | desc=[HODGSON BUTERMILK PANC] | com=pancake mixes
+size=[12 OUNCE] | desc=[R&F KLUSKI NOODLES] | com=pasta
+size=[8 OUNCE] | desc=[MRS WEISS KLUSKI NOODLES] | com=pasta
+size=[24 OUNCE] | desc=[MGF BLUEBERRY PANCAKE MIX] | com=pancake mixes
+size=[P    25 OZ] | desc=[EMERILS KCKD UP TOMATO SC] | com=pasta sauce
+size=[.50 OZ] | desc=[MAYACMAS PESTO SAUCE] | com=pasta sauce
+size=[12 OUNCE] | desc=[EDDIE DVEG CONFETTI PASTA] | com=pasta
+size=[%KH# 9390] | desc=[DELL ALPE TORTELLINI 7 OZ] | com=pasta
+size=[KH# 18280] | desc=[DEL ALPE EGG FETTUCINE 8Z] | com=pasta
+size=[KH# 18283] | desc=[D A TRI COLR FETTUCINE 8Z] | com=pasta
+size=[KH# 18277] | desc=[DEL ALPE ANGEL HAIR 8 OZ] | com=pasta
+size=[16 OUNCE] | desc=[BARILLA CAMPANELLE PASTA] | com=pasta
+size=[12 OUNCE] | desc=[BARILLA EXTRA WIDE EGG NO] | com=pasta
+size=[CUST REQST] | desc=[BARILLA JUMBO SHELS 12 OZ] | com=pasta
+size=[13OZ FMLY] | desc=[BARILLA CHS/SPIN TORTLNI] | com=pasta
+size=[##########] | desc=[SAND MOUNTAIN REGULAR SORGHUM] | com=syrups
+size=[12.5 FL OZ] | desc=[SLVR PAL\BALSAMCO VINEGAR] | com=pasta sauce
+size=[KH# 39724] | desc=[QUINOA W/F PASTA SHELL 8Z] | com=pasta
+size=[%KH# 29483] | desc=[M C ARRIBIATA SAUCE 26 OZ] | com=pasta sauce
+size=[KH# 68255] | desc=[RAC FIRE RST SPC PPRS 3Z] | com=pasta sauce
+size=[CR   14 OZ] | desc=[TIMPONES MOMS SPGHTTI SCE] | com=pasta sauce
+size=[KH# 58442] | desc=[MOMS PUTTANESCA SCE 24 OZ] | com=pasta sauce
+size=[4 LB] | desc=[PRIVATE LABEL ELBOW MACARONI] | com=pasta
+size=[4 LB] | desc=[PRIVATE LABEL SPAGHETTI] | com=pasta
+size=[1 LB] | desc=[PRIVATE LABEL X WIDE EGG NOODLES] | com=pasta
+size=[P    24 OZ] | desc=[PRIVATE LABEL BUTTERED SYRUP] | com=syrups
+size=[36 OZ.] | desc=[PRIVATE LABEL PANCAKE SYRUP] | com=syrups
+size=[3 LB] | desc=[PRIVATE LABEL HM STY SPAG SCE MUSH] | com=pasta sauce
+size=[4 LB] | desc=[PRIVATE LABEL ELBOW MACARONI] | com=pasta
+size=[4 LB] | desc=[PRIVATE LABEL SPAGHETTI] | com=pasta
+size=[1 LB] | desc=[PRIVATE LABEL X WIDE EGG NOODLES] | com=pasta
+size=[2 LB] | desc=[PRIVATE LABEL ELBOW MACARONI] | com=pasta
+size=[2 LB] | desc=[PRIVATE LABEL SPAGETTI] | com=pasta
+size=[2 LB] | desc=[PRIVATE LABEL PANCAKE & WAFFLE MIX] | com=pancake mixes
+size=[N     7 OZ] | desc=[PRIVATE LABEL THIN SPAGHETTI] | com=pasta
+size=[2 LB] | desc=[PRIVATE LABEL COMPLETE PANCAKE MIX] | com=pancake mixes

@@ -1,0 +1,29 @@
+================================================================================
+  DATA CLEANING REPORT
+  Generated: 2026-02-10 19:58:54
+================================================================================
+
+1. RAW DATA SUMMARY
+   Transactions: 5,197,681 rows × 11 cols
+   Products: 927 rows × 5 cols
+   Causal/Promo: 351,372 rows × 6 cols
+   Stores: 387 rows × 2 cols
+
+2. PRODUCT SIZE CLEANING
+   Total rows fixed: 192
+   Valid OZ values:  916 / 927
+   Still unknown:    9
+
+3. UPC INTEGRITY
+   Transaction UPCs not in Products: 0
+   Causal UPCs not in Products:      0
+
+4. ANALYSIS DATASET
+   Rows:    5,197,681
+   Columns: 25
+   Promo coverage: 381,746 rows (7.3%)
+
+5. ASSUMPTIONS
+   Gross margin: 30%
+   FL OZ treated as OZ
+   LB → OZ (1 LB = 16 OZ)
