@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-02-10 23:49:09",
+  "methodology": "Event Study with Event Fixed Effects",
+  "n_isolated_events": 56688,
+  "event_window": "t-4 to t+4",
+  "overall": {
+    "promo_lift_pct": 15.06,
+    "worst_post_dip_pct": -0.72,
+    "net_cumulative_pct": 16.75
+  },
+  "by_commodity": {
+    "pancake mixes": {
+      "promo_lift": 3.32,
+      "worst_dip": -5.71,
+      "net_cumulative": -17.24,
+      "gross_to_net": "-520%"
+    },
+    "pasta": {
+      "promo_lift": 8.96,
+      "worst_dip": 0.51,
+      "net_cumulative": 14.92,
+      "gross_to_net": "166%"
+    },
+    "pasta sauce": {
+      "promo_lift": 21.0,
+      "worst_dip": -1.46,
+      "net_cumulative": 20.89,
+      "gross_to_net": "99%"
+    },
+    "syrups": {
+      "promo_lift": 6.12,
+      "worst_dip": -0.57,
+      "net_cumulative": 8.13,
+      "gross_to_net": "133%"
+    }
+  }
+}

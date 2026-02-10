@@ -1,30 +1,37 @@
 {
-  "generated_at": "2026-02-10 21:42:17",
+  "generated_at": "2026-02-10 22:25:14",
   "methodology": "Fixed Effects Panel Regression (Store + Week FE)",
   "observations": 3473103,
-  "r_squared_within": 0.01,
+  "r_squared_within": 0.3264,
   "assumed_margin": 0.3,
   "causal_effects": {
     "Feature": {
-      "coefficient": 0.056952,
-      "pct_lift": 5.86,
+      "coefficient": 0.1611,
+      "pct_lift": 17.48,
       "p_value": 0.0,
       "significant_at_5pct": true
     },
     "Display": {
-      "coefficient": 0.313529,
-      "pct_lift": 36.82,
+      "coefficient": 0.347574,
+      "pct_lift": 41.56,
       "p_value": 0.0,
       "significant_at_5pct": true
     },
     "Coupon": {
-      "coefficient": 0.059674,
-      "pct_lift": 6.15,
+      "coefficient": 0.125182,
+      "pct_lift": 13.34,
+      "p_value": 0.0,
+      "significant_at_5pct": true
+    },
+    "Price": {
+      "coefficient": 0.802838,
+      "pct_lift": 123.19,
       "p_value": 0.0,
       "significant_at_5pct": true
     }
   },
   "robustness": {
-    "placebo_test": "PASS"
+    "placebo_test": "PASS",
+    "price_elasticity": 0.8028
   }
 }

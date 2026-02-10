@@ -261,9 +261,17 @@ X_raw = relative_dummies.values
 event_means_y = es_df.groupby("event_id")["log_sales"].transform("mean").values
 Y_within = Y_raw - event_means_y
 
-X_df = relative_dummies.copy()
-for col in X_df.columns:
-    X_df[col] = X_df[col] - es_df.groupby("event_id")[col].transform("mean")
+# Demean the dummy variables
+# We need to construct a DF that has both event_id and the dummies
+X_with_id = relative_dummies.copy()
+X_with_id["event_id"] = es_df["event_id"].values
+
+# Calculate means by event_id for the dummy columns
+# Note: We explicitly select columns to avoid issues with the grouper column
+group_means = X_with_id.groupby("event_id")[relative_dummies.columns].transform("mean")
+
+# Subtract means
+X_df = relative_dummies - group_means
 
 X_within = sm.add_constant(X_df.values)
 
@@ -388,9 +396,12 @@ for commodity in sorted(es_df["commodity"].dropna().unique()):
 
     # Within transformation
     Y_c = sub["log_sales"].values - sub.groupby("event_id")["log_sales"].transform("mean").values
-    X_c = rel_dummies.copy()
-    for col in X_c.columns:
-        X_c[col] = X_c[col] - sub.groupby("event_id")[col].transform("mean")
+    # Demean the dummy variables
+    X_c_with_id = rel_dummies.copy()
+    X_c_with_id["event_id"] = sub["event_id"].values
+    
+    group_means_c = X_c_with_id.groupby("event_id")[rel_dummies.columns].transform("mean")
+    X_c = rel_dummies - group_means_c
     X_c = sm.add_constant(X_c.values)
 
     try:
