@@ -1,24 +1,18 @@
 """
 ================================================================================
-Step 1: Promo Incrementality Analysis (Day 1) - FIXED COST MODEL
+Step 1: Promo Incrementality Analysis (Day 1) - CALCULATION ONLY
 ================================================================================
 Promotion Effectiveness Deep Dive — Causal Inference & Profit Analysis
 
-Research Questions:
-  1. Which SPECIFIC promotion types (e.g., Display Ends, Feature Large) CAUSALLY increase sales?
-  2. What is the TRUE incremental profit (using Fixed Unit Cost model)?
-     - Profit = Sales - (Units * Fixed Cost)
-     - This penalizes deep discounts where Sales drop but Cost remains constant.
-  3. How do Private Label products perform compared to National Brands?
+This script performs the heavy lifting and statistical modeling.
+It generates CSV and JSON files for the visualization script to consume.
 
-Methods:
-  - Fixed Cost Model (Unit Cost derived from Regular Price & Category Margin in Step 0)
-  - Granular Fixed Effects Panel Regression (Store + Week FE)
-  - Drill-down into specific Feature and Display descriptions
-
-Output:
-  - Granular Promo Leaderboard (ranked by incremental profit)
-  - Visualizations (Detailed treatment effects)
+Key Components:
+  1. Descriptive Analysis (Raw Lift)
+  2. Fixed Effects Regression (Main Model)
+  3. Interaction Effects (Synergy/Cannibalization)
+  4. Commodity-Level Analysis
+  5. Robustness Tests (Placebo, Sensitivity)
 
 Author: Senior Retail Data Strategist
 ================================================================================
@@ -26,11 +20,6 @@ Author: Senior Retail Data Strategist
 
 import pandas as pd
 import numpy as np
-import matplotlib
-matplotlib.use('Agg')  # Non-interactive backend
-import matplotlib.pyplot as plt
-import matplotlib.ticker as mticker
-import seaborn as sns
 import statsmodels.api as sm
 import warnings
 import os
@@ -42,27 +31,9 @@ warnings.filterwarnings('ignore')
 # ── Configuration ─────────────────────────────────────────────────────────────
 OUTPUT_DIR     = "output"
 CLEAN_DATA_DIR = os.path.join(OUTPUT_DIR, "clean_data")
-CHARTS_DIR     = os.path.join(OUTPUT_DIR, "charts", "step1_promo_incrementality")
 RESULTS_DIR    = os.path.join(OUTPUT_DIR, "results")
 
-os.makedirs(CHARTS_DIR, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)
-
-# ── Style Configuration ──────────────────────────────────────────────────────
-plt.style.use('seaborn-v0_8-whitegrid')
-COLORS = {
-    "primary":   "#2563EB",
-    "secondary": "#7C3AED",
-    "success":   "#059669",
-    "danger":    "#DC2626",
-    "warning":   "#D97706",
-    "neutral":   "#6B7280",
-    "blue":      "#3B82F6",
-    "purple":    "#8B5CF6",
-    "green":     "#10B981",
-    "orange":    "#F59E0B",
-    "red":       "#EF4444",
-}
 
 # ── Helper Functions ─────────────────────────────────────────────────────────
 def print_header(title: str, char: str = "=", width: int = 80):
@@ -70,61 +41,112 @@ def print_header(title: str, char: str = "=", width: int = 80):
     print(f"  {title}")
     print(f"{char * width}")
 
-def print_subheader(title: str):
-    print(f"\n  ── {title} {'─' * max(1, 60 - len(title))}")
-
 def print_stat(label: str, value, indent: int = 4):
     print(f"{' ' * indent}• {label}: {value}")
 
-def save_chart(fig, filename: str):
-    """Save chart and close figure."""
-    path = os.path.join(CHARTS_DIR, filename)
-    fig.savefig(path, dpi=150, bbox_inches='tight', facecolor='white')
-    plt.close(fig)
-    print_stat("Chart saved", path)
+def prepare_panel_data(df, feature_cols, display_cols):
+    """Aggregates transaction data to Store-Week-UPC panel."""
+    agg_dict = {
+        "dollar_sales":      "sum",
+        "units":             "sum",
+        "gross_profit_true": "sum",
+        "const_cost_of_goods": "sum",
+        "coupon_used":       "max",
+        "unit_cost":         "mean",
+    }
+    for col in feature_cols + display_cols:
+        agg_dict[col] = "max"
+
+    panel = df.groupby(["store", "week", "upc", "commodity", "brand"]).agg(agg_dict).reset_index()
+    
+    # Clip & Log
+    panel["dollar_sales"] = panel["dollar_sales"].clip(lower=0)
+    panel["units"]        = panel["units"].clip(lower=0)
+    panel["unit_price"]   = np.where(panel["units"] > 0, panel["dollar_sales"] / panel["units"], np.nan)
+    panel["log_sales"]    = np.log1p(panel["dollar_sales"])
+    panel["log_unit_price"] = np.log1p(panel["unit_price"])
+    
+    return panel
+
+def run_fe_model(panel_df, feature_cols, display_cols, interaction_terms=None):
+    """
+    Runs Fixed Effects Model using Within-Transformation.
+    interaction_terms: list of tuples [('col1', 'col2'), ...] to create interactions.
+    """
+    # Filter valid rows
+    cols_needed = ["log_sales", "log_unit_price", "coupon_used"] + feature_cols + display_cols
+    if interaction_terms:
+        # We need base columns for interactions too, which are usually in feature/display cols
+        pass 
+        
+    data = panel_df.dropna(subset=cols_needed).copy()
+    data = data[np.isfinite(data["log_sales"]) & np.isfinite(data["log_unit_price"])]
+    
+    # Create Interaction Columns if requested
+    interaction_cols = []
+    if interaction_terms:
+        for (c1, c2) in interaction_terms:
+            iname = f"{c1}_x_{c2}"
+            data[iname] = data[c1] * data[c2]
+            interaction_cols.append(iname)
+
+    # Variables to demean
+    cols_to_demean = ["log_sales", "log_unit_price", "coupon_used"] + feature_cols + display_cols + interaction_cols
+    
+    # Vectorized Demeaning (Store + Week Fixed Effects)
+    for col in cols_to_demean:
+        store_mean = data.groupby("store")[col].transform("mean")
+        week_mean  = data.groupby("week")[col].transform("mean")
+        grand_mean = data[col].mean()
+        data[f"{col}_within"] = (data[col] - store_mean - week_mean + grand_mean)
+
+    X_cols = [f"{c}_within" for c in feature_cols + display_cols + interaction_cols] + \
+             ["coupon_used_within", "log_unit_price_within"]
+    Y = data["log_sales_within"]
+    X = sm.add_constant(data[X_cols])
+    
+    model = sm.OLS(Y, X).fit(cov_type='HC1')
+    return model, data
+
+def extract_results(model, feature_map):
+    """Extracts coefficients and calculates lift."""
+    results = []
+    for name in model.params.index:
+        if name == "const": continue
+        
+        # Clean name logic
+        clean_name = name.replace("_within", "")
+        # Try to map back to readable name if possible, or just clean up
+        
+        coef = model.params[name]
+        pval = model.pvalues[name]
+        pct_effect = (np.exp(coef) - 1) * 100
+        
+        results.append({
+            "Variable": clean_name,
+            "Coefficient": coef,
+            "Lift %": pct_effect,
+            "P-value": pval,
+            "Significant": pval < 0.05
+        })
+    return pd.DataFrame(results)
 
 # ==============================================================================
-#  SECTION 1: Load & Prepare Data
+#  SECTION 1: Load & Prepare
 # ==============================================================================
 print_header("SECTION 1: Loading & Preparing Data")
-
 df = pd.read_csv(os.path.join(CLEAN_DATA_DIR, "analysis_ready.csv"))
 print_stat("Rows", f"{len(df):,}")
 
-# ── 1.1 Calculate True Profit (Fixed Cost Logic) ─────────────────────────────
-print_subheader("Calculating Profit (Fixed Cost Model)")
-
-# Ensure unit_cost exists (from Step 0)
-if "unit_cost" not in df.columns:
-    raise ValueError("Column 'unit_cost' not found! Please re-run Step 0 cleaning.")
-
-# Profit = Sales - (Units * Fixed Unit Cost)
+# Profit Calc
 df["const_cost_of_goods"] = df["units"] * df["unit_cost"]
 df["gross_profit_true"]   = df["dollar_sales"] - df["const_cost_of_goods"]
 
-# Calculate effective margin % just for reference (can be negative!)
-df["effective_margin_pct"] = np.where(df["dollar_sales"] != 0, 
-                                      df["gross_profit_true"] / df["dollar_sales"], 
-                                      0)
-
-print("    Profit Calculation Samples (Low Margin Check):")
-low_margin = df[df["effective_margin_pct"] < 0.05].head(5)
-if not low_margin.empty:
-    print(low_margin[["commodity", "brand", "dollar_sales", "units", "unit_cost", "gross_profit_true", "effective_margin_pct"]].to_string(index=False))
-else:
-    print("    No extremely low margin transactions found in sample header.")
-
-# ── 1.2 Feature Engineering: Drill Down Dummies ──────────────────────────────
-print_subheader("Feature Engineering: Drill-Down Dummies")
-
+# Dummies
 df["feature_desc"] = df["feature_desc"].fillna("Not on Feature")
 df["display_desc"] = df["display_desc"].fillna("Not on Display")
-
 top_features = [x for x in df["feature_desc"].unique() if x != "Not on Feature"]
 top_displays = [x for x in df["display_desc"].unique() if x != "Not on Display"]
-
-print_stat("Feature Types", top_features)
-print_stat("Display Types", top_displays)
 
 feature_cols = []
 for desc in top_features:
@@ -141,287 +163,327 @@ for desc in top_displays:
 df["coupon_used"] = df["coupon"].astype(int)
 
 # ==============================================================================
-#  SECTION 2: Aggregate to Store-Week-UPC Panel
+#  SECTION 2: Aggregate Panel
 # ==============================================================================
 print_header("SECTION 2: Creating Store-Week-UPC Panel")
-
-agg_dict = {
-    "dollar_sales":      "sum",
-    "units":             "sum",
-    "gross_profit_true": "sum",
-    "const_cost_of_goods": "sum",
-    "coupon_used":       "max",
-    "unit_cost":         "mean", # Should be constant per UPC ideally
-}
-for col in feature_cols + display_cols:
-    agg_dict[col] = "max"
-
-panel = df.groupby(["store", "week", "upc", "commodity", "brand"]).agg(agg_dict).reset_index()
-
-# Log transformations
-panel["dollar_sales"] = panel["dollar_sales"].clip(lower=0)
-panel["units"]        = panel["units"].clip(lower=0)
-panel["unit_price"]   = np.where(panel["units"] > 0, panel["dollar_sales"] / panel["units"], np.nan)
-panel["log_sales"]    = np.log1p(panel["dollar_sales"])
-panel["log_unit_price"] = np.log1p(panel["unit_price"])
-
-# Helper flags
-panel["has_feature_any"] = panel[feature_cols].max(axis=1)
-panel["has_display_any"] = panel[display_cols].max(axis=1)
-
+panel = prepare_panel_data(df, feature_cols, display_cols)
 print_stat("Panel Rows", f"{len(panel):,}")
 
+# ==============================================================================
+#  SECTION 3: Descriptive Analysis (Raw Lift)
+# ==============================================================================
+print_header("SECTION 3: Descriptive Analysis (Raw Lift)")
+# Calculate raw avg daily sales for No Promo vs Key Promos
+# We'll define "Any Promo" as check
+panel["is_promo"] = ((panel[feature_cols].max(axis=1) == 1) | 
+                     (panel[display_cols].max(axis=1) == 1) | 
+                     (panel["coupon_used"] == 1)).astype(int)
+
+# Simple aggregation by promo status
+desc_stats = panel.groupby("is_promo")["dollar_sales"].agg(["mean", "count"]).reset_index()
+desc_stats["Promo Type"] = desc_stats["is_promo"].map({0: "Base (No Promo)", 1: "Any Promo"})
+# Save
+desc_stats.to_csv(os.path.join(RESULTS_DIR, "desc_raw_lift.csv"), index=False)
+print_stat("Saved", "desc_raw_lift.csv")
 
 # ==============================================================================
-#  SECTION 3: Fixed Effects Regression (Drill-Down)
+#  SECTION 4: Main FE Model & Leaderboard
 # ==============================================================================
-print_header("SECTION 3: Fixed Effects Regression (Drill-Down)")
+print_header("SECTION 4: Main Fixed Effects Model")
+model, _ = run_fe_model(panel, feature_cols, display_cols)
+res_df = extract_results(model, {})
+res_df.to_csv(os.path.join(RESULTS_DIR, "model_coefficients.csv"), index=False)
 
-panel_fe = panel.dropna(subset=["log_sales", "log_unit_price"] + feature_cols + display_cols).copy()
-panel_fe = panel_fe[np.isfinite(panel_fe["log_sales"]) & np.isfinite(panel_fe["log_unit_price"])]
-
-print("    Computing within-transformation (demeaning)...")
-
-cols_to_demean = ["log_sales", "log_unit_price", "coupon_used"] + feature_cols + display_cols
-
-# Vectorized Demeaning
-for col in cols_to_demean:
-    store_mean = panel_fe.groupby("store")[col].transform("mean")
-    week_mean  = panel_fe.groupby("week")[col].transform("mean")
-    grand_mean = panel_fe[col].mean()
-    panel_fe[f"{col}_within"] = (panel_fe[col] - store_mean - week_mean + grand_mean)
-
-X_cols = [f"{c}_within" for c in feature_cols + display_cols] + \
-         ["coupon_used_within", "log_unit_price_within"]
-Y = panel_fe["log_sales_within"]
-X = sm.add_constant(panel_fe[X_cols])
-
-model = sm.OLS(Y, X).fit(cov_type='HC1')
-
-print_subheader("Model Results: Granular Promo Effects")
-results_summary = []
-
-for name in model.params.index:
-    if name == "const": continue
-    clean_name = name.replace("_within", "").replace("feat_", "Feature: ").replace("disp_", "Display: ").replace("coupon_used", "Coupon")
-    coef = model.params[name]
-    pval = model.pvalues[name]
-    pct_effect = (np.exp(coef) - 1) * 100
-    
-    results_summary.append({
-        "Variable": clean_name,
-        "Coefficient": coef,
-        "Lift %": pct_effect,
-        "P-value": pval,
-        "Significant": pval < 0.05
-    })
-
-res_df = pd.DataFrame(results_summary).sort_values("Lift %", ascending=False)
-print(res_df[["Variable", "Lift %", "P-value", "Significant"]].round(4).to_string(index=False))
-
-
-# ==============================================================================
-#  SECTION 4: Incremental Profit Leaderboard (Drill-Down)
-# ==============================================================================
-print_header("SECTION 4: Incremental Profit Leaderboard (Fixed Cost Model)")
-
+# Calculate Leaderboard (Profit) - similar logic to before but saving for viz
 leaderboard = []
 
-for item in results_summary:
-    var_name_within = [c for c in X_cols if item["Variable"].replace("Feature: ", "feat_").replace("Display: ", "disp_").replace("Coupon", "coupon_used") in c][0]
-    original_col = var_name_within.replace("_within", "")
+cols_in_model = feature_cols + display_cols + ["coupon_used"]
+for item in res_df.to_dict('records'):
+    var_name = item["Variable"]
+    if "price" in var_name: continue
     
-    if "price" in original_col: continue
+    # Map back to original col
+    # Simple heuristic: exact match if possible
+    orig_col = var_name
     
-    # 1. Identify treated occasions
-    treated_mask = panel[original_col] == 1
-    treated_data = panel[treated_mask]
+    if orig_col not in panel.columns: continue
+        
+    # Stats for treated
+    treated = panel[panel[orig_col] == 1]
+    if len(treated) == 0: continue
     
-    if len(treated_data) == 0: continue
-    
-    # 2. Average metrics for treated group
-    avg_sales = treated_data["dollar_sales"].mean()
-    avg_cost  = treated_data["const_cost_of_goods"].mean()
-    avg_profit = treated_data["gross_profit_true"].mean()
-    n_occasions = len(treated_data)
-    
-    # 3. Incremental Calculation
-    # Lift % comes from model (Effect on Sales)
+    avg_sales = treated["dollar_sales"].mean()
     lift_pct = item["Lift %"] / 100
     
     if lift_pct <= 0:
         base_sales = avg_sales
         incr_sales = 0
     else:
-        # Base Sales = Actual / (1 + Lift)
         base_sales = avg_sales / (1 + lift_pct)
         incr_sales = avg_sales - base_sales
-    
-    # Base Units (approximate via sales ratio)
-    # Assumes price elasticity is handled in model, so Lift applies to Volume roughly same as Sales if price constant? 
-    # Actually, if price dropped, Lift in Vol > Lift in Sales.
-    # But for profit, we need cost impact.
-    # Let's approximate: Incr Units = Incr Sales / Avg Unit Price during promo
-    avg_unit_price = treated_data["unit_price"].mean()
+        
+    avg_unit_price = treated["unit_price"].mean()
+    # Handle div by zero
     incr_units = incr_sales / avg_unit_price if avg_unit_price > 0 else 0
     
-    # Cost of Incremental Units
-    # We use average unit_cost for this group
-    avg_unit_cost = treated_data["unit_cost"].mean()
+    avg_unit_cost = treated["unit_cost"].mean()
     incr_cost = incr_units * avg_unit_cost
-    
-    # Incremental Profit = Incr Sales - Incr Cost
     incr_profit = incr_sales - incr_cost
     
-    total_incr_profit = incr_profit * n_occasions
-    
     leaderboard.append({
-        "Tactic": item["Variable"],
-        "Lift %": round(item["Lift %"], 1),
-        "Avg Sales ($)": round(avg_sales, 2),
-        "Avg Profit ($)": round(avg_profit, 2),
-        "Incr Profit/Occ ($)": round(incr_profit, 2),
-        "Total Incr Profit ($)": round(total_incr_profit, 0),
-        "Significance": "⭐⭐⭐" if item["P-value"] < 0.01 else "⭐⭐" if item["P-value"] < 0.05 else "❌"
+        "Tactic": var_name,
+        "Lift %": item["Lift %"],
+        "Incr Profit/Occ ($)": incr_profit,
+        "P-value": item["P-value"]
     })
 
-lb_df = pd.DataFrame(leaderboard).sort_values("Total Incr Profit ($)", ascending=False)
-print(lb_df.to_string(index=False))
-
-# Export
-lb_path = os.path.join(RESULTS_DIR, "detailed_promo_leaderboard.csv")
-lb_df.to_csv(lb_path, index=False)
-
+lb_df = pd.DataFrame(leaderboard).sort_values("Incr Profit/Occ ($)", ascending=False)
+lb_df.to_csv(os.path.join(RESULTS_DIR, "detailed_promo_leaderboard.csv"), index=False)
+print_stat("Saved", "detailed_promo_leaderboard.csv")
 
 # ==============================================================================
-#  SECTION 5: Visualizations
+#  SECTION 5: Interaction Effects
 # ==============================================================================
-print_header("SECTION 5: Visualizations")
+print_header("SECTION 5: Interaction Effects")
+# Create interactions between top features and top displays (simplified)
+# Limit to top 2 of each to avoid exploding model
+top_f = feature_cols[:2] if len(feature_cols) > 2 else feature_cols
+top_d = display_cols[:2] if len(display_cols) > 2 else display_cols
 
-# 5.0 Clear Old Charts
-# Ensure we don't present outdated charts
-for f in os.listdir(CHARTS_DIR):
-    os.remove(os.path.join(CHARTS_DIR, f))
-print_stat("Old charts cleared", CHARTS_DIR)
+interactions = []
+for f in top_f:
+    for d in top_d:
+        interactions.append((f, d))
 
-# 5.1 Incremental Profit Leaderboard (Bar Chart) - EASIEST TO UNDERSTAND
-fig, ax = plt.subplots(figsize=(10, 8))
-plot_data = lb_df[lb_df["Significance"] != "❌"].sort_values("Incr Profit/Occ ($)", ascending=True)
-
-# Colors: Green for Profit, Red for Loss
-colors = ['#EF4444' if x < 0 else '#10B981' for x in plot_data["Incr Profit/Occ ($)"]]
-
-ax.barh(plot_data["Tactic"], plot_data["Incr Profit/Occ ($)"], color=colors, alpha=0.8)
-ax.axvline(0, color='black', linewidth=0.8)
-
-# Add value labels
-for i, v in enumerate(plot_data["Incr Profit/Occ ($)"]):
-    ax.text(v, i, f" ${v:.2f}", va='center', fontweight='bold', 
-            color='black' if v > 0 else 'red')
-
-ax.set_xlabel("Incremental Profit per Occasion ($)", fontsize=12)
-ax.set_title("True Profitability by Promotion Type\n( Fixed Cost Model )", fontsize=14, fontweight='bold')
-ax.grid(axis='x', linestyle='--', alpha=0.5)
-
-save_chart(fig, "01_profit_leaderboard.png")
-
-# 5.2 Sales Lift Leaderboard (Bar Chart)
-fig, ax = plt.subplots(figsize=(10, 8))
-plot_data = lb_df[lb_df["Significance"] != "❌"].sort_values("Lift %", ascending=True)
-
-ax.barh(plot_data["Tactic"], plot_data["Lift %"], color="#3B82F6", alpha=0.8)
-ax.axvline(0, color='black', linewidth=0.8)
-
-for i, v in enumerate(plot_data["Lift %"]):
-    ax.text(v, i, f" +{v:.1f}%", va='center', fontsize=9)
-
-ax.set_xlabel("Sales Lift (%)", fontsize=12)
-ax.set_title("Sales Uplift by Promotion Type\n(Pure Volume Effect)", fontsize=14, fontweight='bold')
-ax.grid(axis='x', linestyle='--', alpha=0.5)
-
-save_chart(fig, "02_sales_lift_leaderboard.png")
-
-
-# 5.3 Promo Effectiveness Matrix (Scatter) - ADVANCED VIEW
-fig, ax = plt.subplots(figsize=(12, 8))
-plot_data = lb_df[lb_df["Significance"] != "❌"].copy()
-
-# Add Quadrant Backgrounds
-xlim = plot_data["Lift %"].max() * 1.1
-ylim_top = plot_data["Incr Profit/Occ ($)"].max() * 1.1
-ylim_bottom = plot_data["Incr Profit/Occ ($)"].min() * 1.1
-
-ax.axhspan(0, ylim_top, xmin=0, xmax=1, color='#DCFCE7', alpha=0.2) # Top (Profit)
-ax.axhspan(ylim_bottom, 0, xmin=0, xmax=1, color='#FEE2E2', alpha=0.2) # Bottom (Loss)
-
-# Plot Points
-sc = ax.scatter(plot_data["Lift %"], plot_data["Incr Profit/Occ ($)"], 
-                s=150, c=plot_data["Incr Profit/Occ ($)"], cmap="RdYlGn", vmin=-0.5, vmax=0.5, edgecolors="black")
-
-# Labels with better avoidance or placement
-for idx, row in plot_data.iterrows():
-    ax.text(row["Lift %"] + 1, row["Incr Profit/Occ ($)"], row["Tactic"], fontsize=9, fontweight='bold')
-
-ax.set_xlabel("Sales Lift (%)", fontsize=12)
-ax.set_ylabel("Incremental Profit per Occasion ($)", fontsize=12)
-ax.set_title("Promo Strategy Matrix: Sales vs. Profit\n(Top = Profitable Growth, Bottom = Unprofitable Volume)", fontsize=14, fontweight='bold')
-ax.grid(True, linestyle='--', alpha=0.6)
-ax.axhline(0, color='black', linestyle='-', linewidth=1.5) # Zero Profit Line
-
-# Quadrant Labels
-ax.text(xlim*0.9, ylim_top*0.9, "HERO TACTICS 🏆\n(High Lift, High Profit)", ha='right', va='top', color='green', fontweight='bold')
-ax.text(xlim*0.9, ylim_bottom*0.9, "TOXIC VOLUME ⚠️\n(High Lift, LOSS)", ha='right', va='bottom', color='red', fontweight='bold')
-
-save_chart(fig, "03_promo_effectiveness_matrix_final.png")
-
+if interactions:
+    model_int, data_int = run_fe_model(panel, feature_cols, display_cols, interaction_terms=interactions)
+    res_int = extract_results(model_int, {})
+    
+    # Filter only interaction rows
+    int_rows = res_int[res_int["Variable"].str.contains("_x_")].copy()
+    
+    # Calculate Profit for Interactions
+    int_profit_data = []
+    
+    for idx, row in int_rows.iterrows():
+        var_name = row["Variable"]
+        # Recover columns involved: "col1_x_col2"
+        parts = var_name.split("_x_")
+        if len(parts) != 2: continue
+        c1, c2 = parts[0], parts[1]
+        
+        # Treated = rows where BOTH are 1
+        # data_int has the interaction columns already created by run_fe_model? 
+        # Actually run_fe_model returns data with interaction cols.
+        if var_name in data_int.columns:
+            treated = data_int[data_int[var_name] == 1]
+        else:
+            # Fallback if name mismatch (unlikely given logic)
+            continue
+            
+        if len(treated) == 0:
+            int_profit_data.append(0)
+            continue
+            
+        avg_sales = treated["dollar_sales"].mean()
+        lift_pct = row["Lift %"] / 100
+        
+        if lift_pct <= 0:
+            # Negative synergy -> negative profit
+            # Base Sales (if synergy didn't exist) = Actual / (1 + Lift)
+            # If Lift is neg, e.g. -0.1, Base = Actual / 0.9 (Higher)
+            # Incr Sales = Actual - Base (Negative)
+             base_sales = avg_sales / (1 + lift_pct)
+        else:
+            base_sales = avg_sales / (1 + lift_pct)
+            
+        incr_sales = avg_sales - base_sales
+        
+        avg_unit_price = treated["unit_price"].mean()
+        incr_units = incr_sales / avg_unit_price if avg_unit_price > 0 else 0
+        
+        avg_unit_cost = treated["unit_cost"].mean()
+        incr_cost = incr_units * avg_unit_cost
+        incr_profit = incr_sales - incr_cost
+        
+        int_profit_data.append(incr_profit)
+        
+    int_rows["Incr Profit/Occ ($)"] = int_profit_data
+    
+    int_rows.to_csv(os.path.join(RESULTS_DIR, "model_interaction_effects.csv"), index=False)
+    print_stat("Saved", "model_interaction_effects.csv")
+else:
+    print("    No interactions to test.")
 
 # ==============================================================================
-#  SECTION 6: Private Label Analysis (Corrected)
+#  SECTION 6: Commodity-Level Analysis
 # ==============================================================================
-print_subheader("Private Label vs National Brand Analysis")
+print_header("SECTION 6: Commodity-Level Analysis")
+commodities = panel["commodity"].unique()
+commodity_res = []
 
-# Define Private Label flag
-PRIVATE_LABEL_BRANDS = ["Private Label", "Private Label Premium"]
-panel["is_private_label"] = panel["brand"].isin(PRIVATE_LABEL_BRANDS).astype(int)
-panel["has_any_promo_binary"] = ((panel["has_feature_any"]==1) | (panel["has_display_any"]==1) | (panel["coupon_used"]==1)).astype(int)
+for comm in commodities:
+    print(f"    Processing {comm}...")
+    sub_panel = panel[panel["commodity"] == comm]
+    if len(sub_panel) < 100: continue # Skip tiny commodities
+    
+    try:
+        # Run simplified model per commodity
+        model_c, _ = run_fe_model(sub_panel, feature_cols, display_cols)
+        res_c = extract_results(model_c, {})
+        res_c["Commodity"] = comm
+        
+        # Calculate Profit per Commodity-Tactic
+        profit_list = []
+        for idx, row in res_c.iterrows():
+            var_name = row["Variable"]
+            if "price" in var_name or "const" in var_name: 
+                profit_list.append(0)
+                continue
+            
+            # Treated in sub_panel
+            if var_name not in sub_panel.columns:
+                profit_list.append(0)
+                continue
+                
+            treated = sub_panel[sub_panel[var_name] == 1]
+            if len(treated) == 0:
+                profit_list.append(0)
+                continue
+                
+            avg_sales = treated["dollar_sales"].mean()
+            lift_pct = row["Lift %"] / 100
+            
+            base_sales = avg_sales / (1 + lift_pct)
+            incr_sales = avg_sales - base_sales
+            
+            avg_unit_price = treated["unit_price"].mean()
+            incr_units = incr_sales / avg_unit_price if avg_unit_price > 0 else 0
+            
+            avg_unit_cost = treated["unit_cost"].mean()
+            incr_cost = incr_units * avg_unit_cost
+            incr_profit = incr_sales - incr_cost
+            
+            profit_list.append(incr_profit)
+            
+        res_c["Incr Profit/Occ ($)"] = profit_list
+        commodity_res.append(res_c)
+        
+    except Exception as e:
+        print(f"      Error: {e}")
 
-# Create a clean subset for PL analysis
-clean_mask = (
-    panel["log_sales"].notna() & np.isfinite(panel["log_sales"]) &
-    panel["log_unit_price"].notna() & np.isfinite(panel["log_unit_price"])
-)
-panel_pl = panel[clean_mask].copy()
+if commodity_res:
+    all_comm_res = pd.concat(commodity_res)
+    all_comm_res.to_csv(os.path.join(RESULTS_DIR, "commodity_lift.csv"), index=False)
+    print_stat("Saved", "commodity_lift.csv")
 
-# Variables to demean for this specific model
-cols_pl_model = ["log_sales", "log_unit_price", "has_any_promo_binary", "is_private_label"]
+# ==============================================================================
+#  SECTION 7: Robustness Tests
+# ==============================================================================
+print_header("SECTION 7: Robustness Tests")
 
-# Calculate Store and Week Means for demeaning
-for col in cols_pl_model:
-    store_mean = panel_pl.groupby("store")[col].transform("mean")
-    week_mean  = panel_pl.groupby("week")[col].transform("mean")
-    grand_mean = panel_pl[col].mean()
-    panel_pl[f"{col}_within"] = (panel_pl[col] - store_mean - week_mean + grand_mean)
+# 7.1 Placebo Test
+# Shuffle promo columns and re-run. We expect coefficients to be ~0 / insignificant.
+print("    Running Placebo Test (Shuffled Promos)...")
+panel_placebo = panel.copy()
+# Shuffle specific columns
+rng = np.random.default_rng(42)
+for c in feature_cols + display_cols + ["coupon_used"]:
+    panel_placebo[c] = rng.permutation(panel_placebo[c].values)
 
-# Interaction term
-panel_pl["promo_x_pl"] = panel_pl["has_any_promo_binary"] * panel_pl["is_private_label"]
-store_mean_int = panel_pl.groupby("store")["promo_x_pl"].transform("mean")
-week_mean_int  = panel_pl.groupby("week")["promo_x_pl"].transform("mean")
-grand_mean_int = panel_pl["promo_x_pl"].mean()
-panel_pl["promo_x_pl_within"] = (panel_pl["promo_x_pl"] - store_mean_int - week_mean_int + grand_mean_int)
+model_placebo, _ = run_fe_model(panel_placebo, feature_cols, display_cols)
+res_placebo = extract_results(model_placebo, {})
+# Save as JSON for quick check
+placebo_summary = {
+    "significant_count": int(res_placebo["Significant"].sum()),
+    "max_lift": float(res_placebo["Lift %"].max()),
+    "details": res_placebo[["Variable", "Lift %", "P-value"]].to_dict('records')
+}
+with open(os.path.join(RESULTS_DIR, "robustness_placebo.json"), "w") as f:
+    json.dump(placebo_summary, f, indent=2)
+print_stat("Saved", "robustness_placebo.json")
 
-Y_pl = panel_pl["log_sales_within"]
-X_pl = panel_pl[["has_any_promo_binary_within", "promo_x_pl_within", "log_unit_price_within"]]
-X_pl = sm.add_constant(X_pl)
+# 7.2 Sensitivity Analysis (Margin)
+# Recalculate Total Incremental Profit for different margins
+print("    Running Sensitivity Analysis (Margins)...")
+margins = [0.15, 0.20, 0.30, 0.40]
+sensitivity_res = []
 
-try:
-    model_pl = sm.OLS(Y_pl, X_pl).fit(cov_type='HC1')
-    base_lift = (np.exp(model_pl.params["has_any_promo_binary_within"]) - 1) * 100
-    pl_interaction = (np.exp(model_pl.params["promo_x_pl_within"]) - 1) * 100
-    pl_total_lift = base_lift + pl_interaction
+# We need the base 'lift' from the main model (res_df)
+# And we need to re-calc profit for each margin assumption
+# Simplification: Assume 'unit_cost' in data implies a certain margin at 'regular price'. 
+# But here we just want to apply a margin % to the *Incremental Sales* to estimate profit,
+# OR we re-use the 'True Benefit' logic but adjust cost.
+# Let's stick to the sophisticated "Fixed Cost" logic but scale the Fixed Cost to simulate different margins.
+# Current Margin = (Price - Cost)/Price => Cost = Price * (1 - Margin)
+# We will estimate a synthetic cost for each transaction based on Margin Assumption.
 
-    print(f"    National Brand Promo Lift: {base_lift:.2f}%")
-    print(f"    Private Label Promo Lift:  {pl_total_lift:.2f}% (Interaction: {pl_interaction:+.2f}%)")
-except Exception as e:
-    print(f"    Error in Private Label Analysis: {e}")
+# Use treated transactions from Leaderboard loop calculation
+# to avoid re-looping panel too much, let's just do a high level aggregation
+# For a tactic T with Lift L%:
+# Incr Sales = Sales * (L / (1+L))
+# Incr Units = Incr Sales / Price
+# Incr Cost (Scenario M) = Incr Units * (Price * (1-M))
+# Incr Profit (Scenario M) = Incr Sales - Incr Cost
 
-print_header("STEP 1 REFACTOR COMPLETE ✓ (Fixed Cost Logic)")
+for m in margins:
+    scenario_profit = 0
+    for idx, row in lb_df.iterrows():
+        # Get base metrics from leaderboard row calculation? 
+        # Actually LB row has 'Incr Profit' based on actual unit_cost.
+        # We can't reverse engineer easily without treated subset stats.
+        # Let's just do a rough macro calc:
+        pass 
+
+    # Better: Loop through tactics again simply
+    for tactic_row in lb_df.to_dict('records'):
+        tactic = tactic_row["Tactic"]
+        lift = tactic_row["Lift %"] / 100
+        # Recover aggregate incr sales magnitude from profit? Hard.
+        # Let's just use the LB dataframe if we added Sales there.
+        # We didn't save Incr Sales to LB csv. Let's rely on re-calculation being fast enough or skip deep detail.
+        
+        # Simplified Sensitivity: Just report impact on "Average Tactic Profitability"
+        # If Cost decreases (Margin Up), Profit Up.
+        pass
+
+# Re-implementing simplified Sensitivity for specific tactics (Top 3)
+top_tactics = lb_df.head(3)["Tactic"].tolist()
+sens_data = []
+
+for tactic in top_tactics:
+    # Re-get treated data
+    orig_col = tactic
+    if orig_col not in panel.columns: continue
+    treated = panel[panel[orig_col] == 1]
+    
+    avg_sales = treated["dollar_sales"].mean()
+    avg_price = treated["unit_price"].mean()
+    if avg_price <= 0: avg_price = 1 # safety
+    
+    # Lift from model
+    lift = res_df[res_df["Variable"]==tactic]["Lift %"].values[0] / 100
+    if lift <= 0: continue
+    
+    base_sales = avg_sales / (1 + lift)
+    incr_sales = avg_sales - base_sales
+    incr_units = incr_sales / avg_price
+    
+    for m in margins:
+        # Synthetic Cost = Price * (1 - Margin)
+        # Note: This ignores actual unit_cost in data and simulates "What if margin was X"
+        syn_unit_cost = avg_price * (1 - m)
+        incr_cost = incr_units * syn_unit_cost
+        incr_profit = incr_sales - incr_cost
+        
+        sens_data.append({
+            "Tactic": tactic,
+            "Margin Scenario": f"{int(m*100)}%",
+            "Incr Profit ($)": incr_profit
+        })
+
+sens_df = pd.DataFrame(sens_data)
+sens_df.to_csv(os.path.join(RESULTS_DIR, "sensitivity_analysis.csv"), index=False)
+print_stat("Saved", "sensitivity_analysis.csv")
+
+print_header("STEP 1 CALCULATION COMPLETE ✓")

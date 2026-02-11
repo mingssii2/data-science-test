@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-02-11 00:19:32",
+  "generated_at": "2026-02-11 19:17:25",
   "methodology": "Event Study with Event Fixed Effects",
   "n_isolated_events": 56688,
   "event_window": "t-4 to t+4",
@@ -32,6 +32,32 @@
       "worst_dip": -0.57,
       "net_cumulative": 8.13,
       "gross_to_net": "133%"
+    }
+  },
+  "cannibalization": {
+    "pancake mixes": {
+      "item_lift_pct": 3.318056838393102,
+      "category_lift_pct": 15.851300948151081,
+      "cannibalization_rate": -3.777284332425026,
+      "status": "Growth (Halo)"
+    },
+    "pasta": {
+      "item_lift_pct": 8.962350689048248,
+      "category_lift_pct": 5.107780604829504,
+      "cannibalization_rate": 0.4300847197297162,
+      "status": "Cannibalization"
+    },
+    "pasta sauce": {
+      "item_lift_pct": 20.99881737298819,
+      "category_lift_pct": 6.372047583535445,
+      "cannibalization_rate": 0.6965520738452575,
+      "status": "Cannibalization"
+    },
+    "syrups": {
+      "item_lift_pct": 6.124083916682732,
+      "category_lift_pct": 9.256311558876495,
+      "cannibalization_rate": -0.5114606012600845,
+      "status": "Growth (Halo)"
     }
   }
 }

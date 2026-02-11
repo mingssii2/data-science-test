@@ -641,6 +641,138 @@ except Exception as e:
     print(f"    Could not run regression: {e}")
 
 
+# ==============================================================================
+#  SECTION 10: Cannibalization Analysis (Category vs Item Lift)
+# ==============================================================================
+print_header("SECTION 10: Cannibalization Analysis")
+
+# 10.1 Aggregate to Category-Store-Week Level
+print_stat("Aggregating", "Category-Store-Week level...")
+
+# Create is_promo_any_item flag (if any item in category-store-week has promo)
+# We can use 'has_any_promo' from panel
+panel["is_promo_any_item"] = panel.groupby(["store", "week", "commodity"])["has_any_promo"].transform("max")
+
+# Aggregate Sales
+cat_panel = panel.groupby(["store", "week", "commodity"]).agg(
+    dollar_sales = ("dollar_sales", "sum"),
+    is_promo_any_item = ("is_promo_any_item", "max")
+).reset_index()
+
+cat_panel["log_cat_sales"] = np.log1p(cat_panel["dollar_sales"])
+
+# 10.2 Regression: Category Lift
+print("    Running Category-Level Regression...")
+
+cannibal_results = []
+commodities = cat_panel["commodity"].unique()
+
+# Helper for demeaning (Fixed Effects)
+def demean_col(df, col, group_cols):
+    # Simple demeaning by store and week
+    # Note: For large data, this might be slow, but for aggregated category level it should be fine.
+    # Formula: x_it - x_i. - x_.t + x_..
+    # Here we simplify to just Store FE + Week FE demeaning ? 
+    # Or just use statsmodels with cateogry variables if dataset is small enough.
+    # Let's use the implementation from the provided snippet which uses group transforms
+    
+    # Check if 'week' and 'store' are sufficient
+    store_means = df.groupby("store")[col].transform("mean")
+    week_means = df.groupby("week")[col].transform("mean")
+    global_mean = df[col].mean()
+    return df[col] - store_means - week_means + global_mean
+
+for comm in commodities:
+    subset = cat_panel[cat_panel["commodity"] == comm].copy()
+    # Filter to cases with sales
+    subset = subset[subset["dollar_sales"] > 0]
+    
+    try:
+        # Demean for FE
+        subset["log_sales_within"] = demean_col(subset, "log_cat_sales", ["store", "week"])
+        subset["promo_within"] = demean_col(subset, "is_promo_any_item", ["store", "week"])
+        
+        # OLS
+        # log_sales_within ~ promo_within
+        X = sm.add_constant(subset["promo_within"])
+        Y = subset["log_sales_within"]
+        
+        model_cat = sm.OLS(Y, X).fit(cov_type='HC1')
+        
+        coef_cat = model_cat.params["promo_within"]
+        cat_lift = (np.exp(coef_cat) - 1) * 100
+        pval_cat = model_cat.pvalues["promo_within"]
+        
+        # Get Item Lift (from Section 5 IRF results)
+        # We need the "Promo effect (t=0)" for this commodity
+        # commodity_irf has this data
+        if comm in commodity_irf:
+             irf_c = commodity_irf[comm]
+             item_lift = irf_c[irf_c["relative_t"] == 0]["pct_effect"].values[0]
+        else:
+             item_lift = 0 # Should not happen if commodities align
+             
+        # Calculate Cannibalization Rate
+        # Rate = (Item Lift - Category Lift) / Item Lift
+        # If Category Lift >= Item Lift, Rate <= 0 (Growth/Halo)
+        # If Category Lift < Item Lift, Rate > 0 (Cannibalization)
+        
+        cannibal_rate = (item_lift - cat_lift) / item_lift if item_lift > 0 else 0
+        
+        status = "Growth (Halo)" if cat_lift >= item_lift else "Cannibalization"
+        if item_lift <= 0: status = "No Item Lift"
+
+        cannibal_results.append({
+            "Commodity": comm,
+            "Item Lift %": item_lift,
+            "Category Lift %": cat_lift,
+            "Cannibalization Rate": cannibal_rate,
+            "P-value (Cat)": pval_cat,
+            "Status": status
+        })
+        
+    except Exception as e:
+        print(f"    Error analyzing {comm}: {e}")
+
+can_df = pd.DataFrame(cannibal_results)
+print("\n    Cannibalization Summary:") 
+pd.set_option('display.max_columns', None)
+print(can_df.round(2).to_string(index=False))
+
+# 10.3 Chart: Category Cannibalization
+fig, ax = plt.subplots(figsize=(10, 6))
+if not can_df.empty:
+    bar_width = 0.35
+    index = np.arange(len(can_df))
+    
+    bars1 = ax.bar(index, can_df["Item Lift %"], bar_width, label='Item Lift (Gross)', color='#9CA3AF', alpha=0.6)
+    bars2 = ax.bar(index + bar_width, can_df["Category Lift %"], bar_width, label='Category Lift (Net)', color=COLORS["success"])
+    
+    ax.set_xlabel('Commodity', fontsize=12)
+    ax.set_ylabel('Lift %', fontsize=12)
+    ax.set_title('Cannibalization Check: Does Promo Grow the Category?', fontsize=14, fontweight='bold')
+    ax.set_xticks(index + bar_width / 2)
+    ax.set_xticklabels(can_df["Commodity"])
+    ax.legend()
+    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    
+    # Add Cannibalization Rate Labels
+    for i, rate in enumerate(can_df["Cannibalization Rate"]):
+        item_val = can_df.loc[i, "Item Lift %"]
+        cat_val = can_df.loc[i, "Category Lift %"]
+        max_val = max(item_val, cat_val) if item_val > 0 or cat_val > 0 else 0
+        
+        label_text = f"Cannib:\n{rate:.0%}"
+        color_text = COLORS["danger"] if rate > 0.5 else COLORS["success"]
+        
+        ax.text(index[i] + bar_width/2, max_val + 2, 
+                label_text, ha='center', fontsize=9, color=color_text, fontweight='bold')
+
+    save_chart(fig, "04_category_cannibalization.png")
+else:
+    print("    No cannibalization results to plot.")
+
+
 # ── Chart: Promo Spacing vs Effectiveness ─────────────────────────────────────
 fig, axes = plt.subplots(1, 2, figsize=(16, 7))
 
@@ -754,6 +886,11 @@ spacing_path = os.path.join(RESULTS_DIR, "promo_spacing_effectiveness.csv")
 spacing_summary.to_csv(spacing_path)
 print_stat("Spacing analysis saved", spacing_path)
 
+# Cannibalization analysis
+can_path = os.path.join(RESULTS_DIR, "cannibalization_summary.csv")
+can_df.to_csv(can_path, index=False)
+print_stat("Cannibalization summary saved", can_path)
+
 # Overall summary JSON
 summary = {
     "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -773,6 +910,15 @@ summary = {
             "gross_to_net": row["Gross→Net Ratio"],
         }
         for _, row in dip_df.iterrows()
+    },
+    "cannibalization": {
+        row["Commodity"]: {
+            "item_lift_pct": float(row["Item Lift %"]),
+            "category_lift_pct": float(row["Category Lift %"]),
+            "cannibalization_rate": float(row["Cannibalization Rate"]),
+            "status": row["Status"]
+        }
+        for _, row in can_df.iterrows()
     }
 }
 

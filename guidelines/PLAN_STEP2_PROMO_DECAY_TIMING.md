@@ -83,6 +83,19 @@ log(sales) ~ Σ βₜ × 1(relative_week = t) + event_FE
 ### Section 9: Export Results
 - CSV/JSON exports ทั้งหมด
 
+### Section 10: Cannibalization Analysis (New Request)
+- **Objective:** Verify if promo sales are just stealing from other products in the same category.
+- **Method:**
+    - Aggregate sales to `Category-Store-Week` level.
+    - Run Regression: `Log(Category Sales) ~ Has_Strong_Promo_Any_Item + Store_FE + Week_FE`.
+    - *Logic:*
+        - If Category Lift ≈ Item Lift -> **True Growth (New Demand)**
+        - If Category Lift < Item Lift -> **Cannibalization (Stealing Share)**
+    - Calculate **"Cannibalization Rate"** (%) = (Item Lift - Category Lift) / Item Lift
+- **Output:**
+    - `04_category_cannibalization.png`: Bar chart comparing Item Lift vs Category Lift.
+    - `cannibalization_summary.csv`: Summary table per category.
+
 ## 📦 Output ที่ได้
 
 ### Charts (3 ไฟล์)
