@@ -1,6 +1,6 @@
 ================================================================================
   DATA CLEANING REPORT
-  Generated: 2026-02-10 19:58:54
+  Generated: 2026-02-11 12:04:28
 ================================================================================
 
 1. RAW DATA SUMMARY
@@ -21,7 +21,7 @@
 4. ANALYSIS DATASET
    Rows:    5,197,681
    Columns: 25
-   Promo coverage: 381,746 rows (7.3%)
+   Promo coverage: 5,197,681 rows (100.0%)
 
 5. ASSUMPTIONS
    Gross margin: 30%

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-02-10 23:49:09",
+  "generated_at": "2026-02-11 00:19:32",
   "methodology": "Event Study with Event Fixed Effects",
   "n_isolated_events": 56688,
   "event_window": "t-4 to t+4",

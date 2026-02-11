@@ -414,7 +414,11 @@ for val, cnt in com_txn.items():
 # ==============================================================================
 #  SECTION 6: Create Analysis-Ready Dataset
 # ==============================================================================
-print_header("SECTION 6: Creating Analysis-Ready Dataset")
+# ── 6.0 Handle Anomalies (Updated) ───────────────────────────────────────────
+print_subheader("Anomalies Handling")
+# User Feedback: Keep negative sales (returns) to calculate true Net Sales
+neg_rows = len(transactions[(transactions["dollar_sales"] < 0) | (transactions["units"] < 0)])
+print_stat("Negative Sales/Units (Returns)", f"{neg_rows:,} rows (Kept for Net Sales calculation)")
 
 # ── 6.1 Update products with cleaned size ────────────────────────────────────
 products_final = products_clean[["upc", "product_description", "commodity",
@@ -436,6 +440,11 @@ txn_prod_promo = txn_prod.merge(
     on=["upc", "store", "week"],
     how="left"
 )
+
+# Impute missing promo values as "Not on ..."
+txn_prod_promo["feature_desc"] = txn_prod_promo["feature_desc"].fillna("Not on Feature")
+txn_prod_promo["display_desc"] = txn_prod_promo["display_desc"].fillna("Not on Display")
+
 print_stat("After promo merge", f"{len(txn_prod_promo):,}")
 has_promo = txn_prod_promo["feature_desc"].notna().sum()
 print_stat("With promo info", f"{has_promo:,} ({has_promo/len(txn_prod_promo)*100:.1f}%)")

@@ -175,8 +175,22 @@ for (store, upc), group in panel.groupby(["store", "upc"]):
             })
 
 events_df = pd.DataFrame(events_list)
-print_stat("Total isolated promo events found", f"{len(events_df):,}")
-print_stat("Unique store-upc pairs",            f"{events_df.groupby(['store','upc']).ngroups:,}")
+
+# Count total promo weeks for bias check
+total_promo_weeks = panel["has_any_promo"].sum()
+isolated_events_count = len(events_df)
+coverage_pct = isolated_events_count / total_promo_weeks * 100 if total_promo_weeks > 0 else 0
+
+print_stat("Total promo weeks in data", f"{total_promo_weeks:,}")
+print_stat("Isolated promo events found", f"{isolated_events_count:,}")
+print_stat("Event Coverage (Bias Check)", f"{coverage_pct:.1f}%")
+
+if coverage_pct < 50:
+    print("\n  ⚠️ WARNING: Low Event Coverage (<50%)")
+    print("  The analysis is based on a subset of 'clean' promotions.")
+    print("  Results may be biased heavily towards less frequent promotions.")
+else:
+    print("\n  ✅ Good Event Coverage (>50%)")
 
 print_subheader("Events by Commodity")
 for com, cnt in events_df["commodity"].value_counts().items():
@@ -273,10 +287,18 @@ group_means = X_with_id.groupby("event_id")[relative_dummies.columns].transform(
 # Subtract means
 X_df = relative_dummies - group_means
 
+
 X_within = sm.add_constant(X_df.values)
 
-# Run regression
-model_irf = sm.OLS(Y_within, X_within).fit(cov_type='HC1')
+# Create cluster groups (Store-UPC level)
+# We need to map event_id -> store_upc to get the correct clusters for the regression data
+# es_df has the mapping. X_within rows correspond to es_df rows (event_id group structure matches)
+# Actually, Y_within and X_within are at the observation level (one row per relative_t per event)
+cluster_groups = (es_df["store"].astype(str) + "_" + es_df["upc"].astype(str)).values
+
+# Run regression with Clustered Standard Errors
+model_irf = sm.OLS(Y_within, X_within).fit(cov_type='cluster', cov_kwds={'groups': cluster_groups})
+
 
 # Extract coefficients
 irf_results = {"relative_t": -EVENT_WINDOW, "coefficient": 0, "se": 0,
@@ -404,8 +426,12 @@ for commodity in sorted(es_df["commodity"].dropna().unique()):
     X_c = rel_dummies - group_means_c
     X_c = sm.add_constant(X_c.values)
 
+    # Cluster groups for this commodity
+    cluster_groups_c = (sub["store"].astype(str) + "_" + sub["upc"].astype(str)).values
+
     try:
-        model_c = sm.OLS(Y_c, X_c).fit(cov_type='HC1')
+        model_c = sm.OLS(Y_c, X_c).fit(cov_type='cluster', cov_kwds={'groups': cluster_groups_c})
+
 
         irf_c = [{"relative_t": -EVENT_WINDOW, "pct_effect": 0}]
         for i, col in enumerate(rel_dummies.columns):
@@ -587,6 +613,33 @@ for commodity in sorted(freq_df["commodity"].dropna().unique()):
     com_spacing = sub.groupby("gap_bin", observed=True)["raw_lift_pct"].mean()
     best = com_spacing.idxmax()
     print_stat(f"{commodity}", f"Optimal gap = {best} (avg lift = {com_spacing[best]:.1f}%)")
+
+# ------------------------------------------------------------------------------
+# Robust Check: Regression Analysis for Spacing
+# ------------------------------------------------------------------------------
+print_subheader("Statistical Validation (Regression Analysis)")
+print("    Model: Lift ~ C(Gap_Bin) + C(Commodity)")
+print("    Controlling for commodity mix to ensure gap effect is real.")
+
+import statsmodels.formula.api as smf
+
+try:
+    # Use the first bin as reference
+    mod = smf.ols("raw_lift_pct ~ C(gap_bin, Treatment(reference='1-2w')) + C(commodity)", data=freq_df)
+    res = mod.fit(cov_type='HC1')  # Robust SE
+    
+    print("\n    Regression Results (Baseline: 1-2w gap):")
+    for term in res.params.index:
+        if "gap_bin" in term:
+            coef = res.params[term]
+            pval = res.pvalues[term]
+            sig = "***" if pval < 0.01 else "**" if pval < 0.05 else "*" if pval < 0.1 else ""
+            label = term.split("[T.")[1].replace("]", "")
+            print(f"      {label:<10} : {coef:>+6.2f}% lift vs baseline {sig}")
+            
+except Exception as e:
+    print(f"    Could not run regression: {e}")
+
 
 # ── Chart: Promo Spacing vs Effectiveness ─────────────────────────────────────
 fig, axes = plt.subplots(1, 2, figsize=(16, 7))
