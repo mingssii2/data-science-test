@@ -1,61 +1,71 @@
-# Retail Promotion Effectiveness Analysis: Data Preparation & Cleaning
+# Project Technical Deep Dive: Data Cleaning & Preparation (Fixed Cost Model)
 
-## Executive Summary
-เอกสารฉบับนี้รวบรวมรายละเอียดทางเทคนิคสำหรับกระบวนการเตรียมข้อมูล (Data Preparation) ซึ่งเป็นขั้นตอนแรกและสำคัญที่สุดในการวิเคราะห์ประสิทธิภาพโปรโมชั่น (Promotion Effectiveness) ระบบได้ทำการรวบรวมข้อมูลจาก 4 แหล่งหลัก (Transactions, Products, Causal, Stores) ทำความสะอาดข้อมูลที่มีความผิดปกติ โดยเฉพาะฟิลด์ขนาดสินค้า (`product_size`) และสร้างชุดข้อมูลมาตรฐาน (Analysis-Ready Dataset) เพื่อนำไปคำนวณ Incremental Sales และ ROI ในลำดับถัดไป
+## 1. Project Title & Metadata
+*   **Project Name:** Retail Promotion Effectiveness - Data Cleaning Pipeline
+*   **Team:** Data Science & Analytics Team
+*   **Tech Stack:** Python (Pandas, NumPy), OS Module
+*   **Input Data:** `dh_transactions.csv`, `dh_product_lookup.csv`, `dh_causal_lookup.csv`, `dh_store_lookup.csv`
+*   **Output Data:** `clean_data/analysis_ready.csv`, `products_master_with_cost.csv`
+
+## 2. Executive Summary
+เอกสารฉบับนี้อธิบายกระบวนการเตรียมและทำความสะอาดข้อมูล (Data Preparation) สำหรับโปรเจกต์วิเคราะห์ประสิทธิภาพโปรโมชั่นค้าปลีก (Retail Promotion Effectiveness) โดยเน้นไปที่การสร้างฐานข้อมูลที่มีความพร้อมสำหรับการวิเคราะห์กำไรที่แท้จริง (True Profitability) ผ่านโมเดลต้นทุนคงที่ (Fixed Cost Model) เพื่อแก้ปัญหาความผันผวนของต้นทุนในข้อมูลดิบ
+
+## 3. Problem Statement (Pain Point)
+*   **Fragmented Data:** ข้อมูลกระจัดกระจายอยู่ใน 4 ตารางหลัก (Transactions, Products, Promo, Stores) ทำให้ไม่สามารถวิเคราะห์ความสัมพันธ์ข้ามมิติได้ทันที
+*   **Missing Cost Info:** ข้อมูล Transaction เดิมมีเพียงยอดขาย (Sales) แต่ไม่มีต้นทุนสินค้า (Cost) ทำให้ไม่สามารถคำนวณกำไร (Profit) ได้
+*   **Dirty Data:** ข้อมูลขนาดสินค้า (Product Size) มีความไม่สม่ำเสมอ และอาจมี Missing Values ในบางจุด
+*   **Dynamic Pricing Noise:** ราคาขายต่อหน่วย (Unit Price) มีความผันผวนสูงจากการลดราคา ทำให้ยากต่อการหากราคาตั้งต้น (Regular Price) ที่แท้จริง
+
+## 4. Methodology & Logical Reasoning
+
+### 4.1 Data Understanding & Loading
+โหลดข้อมูลจาก 4 แหล่งหลักเพื่อทำความเข้าใจโครงสร้าง:
+1.  **Transactions:** ข้อมูลการซื้อขายรายสัปดาห์
+2.  **Products:** รายละเอียดสินค้า (UPC, Commodity, Brand, Size)
+3.  **Causal:** ข้อมูลการส่งเสริมการขาย (Feature, Display)
+4.  **Stores:** ข้อมูลร้านค้าและภูมิภาค
+
+### 4.2 Data Merging Strategy
+ทำการ Merge ข้อมูลด้วยกลยุทธ์ `Left Join` โดยยึด Transaction เป็นศูนย์กลาง:
+*   `Transactions` + `Products` (on UPC)
+*   `+ Causal` (on UPC, Store, Week)
+*   `+ Stores` (on Store)
+*   **Reasoning:** เพื่อรักษาทุก Transaction ไว้ และเติม Attributes ให้ครบถ้วน หากไม่มีข้อมูล Promo ในสัปดาห์นั้นๆ ให้เติมเป็น "Not on Feature/Display"
+
+### 4.3 Feature Engineering: Fixed Cost Model Implementation (Highlight)
+ส่วนที่ซับซ้อนและสำคัญที่สุดคือการประมาณการต้นทุนสินค้า (Unit Cost) เพื่อหา True Profit:
+
+1.  **Base Margin Determination:**
+    *   กำหนด Margin เริ่มต้นตามประเภทสินค้า (Commodity) โดยอ้างอิง Industry Benchmark (เช่น Syrups 40%, Pasta 30%)
+    *   **Private Label Logic:** เพิ่ม Bonus Margin อีก 10% สำหรับสินค้า Private Label เนื่องจากไม่มีค่าการตลาดและ Supply Chain สั้นกว่า
+
+2.  **Regular Price Estimation (The 95th Percentile Rule):**
+    *   ใช้เทคนิค `Quantile(0.95)` ของ Unit Price ในแต่ละ UPC เพื่อหาราคาปกติ
+    *   **Reasoning:** การใช้ค่า Max อาจเจอ Outlier ที่ผิดปกติ (แพงเกินจริง) ส่วนการใช้ Mean/Median จะถูกดึงลงต่ำด้วยช่วงลดราคา ดังนั้น 95th Percentile จึงเป็นตัวแทนของราคาเต็ม (Regular Price) ที่น่าเชื่อถือที่สุด
+
+3.  **Fixed Unit Cost Calculation:**
+    *   สูตร: `Unit Cost = Regular Price * (1 - Margin %)`
+    *   **Reasoning:** เราสมมติว่าต้นทุนสินค้าคงที่ (Fixed Cost) ไม่ผันผวนตามโปรโมชั่น ทำให้เราเห็นภาพกำไรที่ลดลงจริงเมื่อมีการทำส่วนลด
+
+4.  **True Profit Calculation:**
+    *   สูตร: `Gross Profit = Sales - (Units * Unit Cost)`
+    *   ช่วยให้ระบุ Transaction ที่ "ขาดทุน" (Deep Discount) ได้อย่างแม่นยำ
+
+## 5. Technical Insights & Findings
+*   **Negative Profit Discovery:** พบ Transaction จำนวนหนึ่งที่มีผลกำไรติดลบ ซึ่งสะท้อนถึงการทำ Deep Discount ที่ราคาขายต่ำกว่าต้นทุนสินค้าจริง
+*   **Data Completeness:** สามารถคำนวณ Unit Cost ให้กับสินค้าส่วนใหญ่ได้ ทำให้ Data Set มีความสมบูรณ์พร้อมสำหรับการวิเคราะห์ ROI ใน Step ถัดไป
+
+## 6. Key Knowledge Applied
+*   **Data Wrangling:** Merging, Handling Missing Values, String Manipulation
+*   **Statistical Estimation:** Percentile-based estimation for Regular Price
+*   **Domain Knowledge:** Retail Margin Logic & Private Label Economics
+
+## 7. Detailed Action Plan
+1.  **Load Data:** อ่านไฟล์ CSV ทั้ง 4 ไฟล์
+2.  **Clean Product Size:** ลบช่องว่างและจัด Format
+3.  **Merge Dataframes:** รวมตารางตาม Key ที่กำหนด
+4.  **Apply Cost Logic:** คำนวณ Margin -> Regular Price -> Unit Cost -> Profit
+5.  **Create Flags:** สร้าง dummy patterns สำหรับ Promo (Feature, Display, Coupon)
+6.  **Export:** บันทึกไฟล์ `analysis_ready.csv` ลง `output/clean_data/`
 
 ---
-
-## Problem Statement
-จากการสำรวจข้อมูลดิบ พบปัญหาเชิงโครงสร้างที่อาจส่งผลกระทบต่อความแม่นยำของการวิเคราะห์:
-1.  **Inconsistent Product Sizes:** ข้อมูลขนาดสินค้าในตาราง `product_lookup` ไม่เป็นมาตรฐานเดียวกัน (เช่น มีหน่วยผสม LB/OZ, การใช้รหัสย่อ KH#, หรือค่าว่าง) ทำให้ไม่สามารถคำนวณ Price per Unit ได้
-2.  **Data Integrity Issues:** มีรายการขาย (Transactions) บางส่วนที่อ้างอิงรหัสสินค้า (UPC) ที่ไม่มีอยู่ในฐานข้อมูลสินค้าหลัก
-3.  **Missing Financial Metrics:** ข้อมูลดิบไม่มีต้นทุนสินค้า (Cost) ทำให้ไม่สามารถคำนวณกำไรขั้นต้น (Gross Profit) ได้โดยตรง
-
----
-
-## Methodology & Logical Reasoning
-
-### 1. Data Cleaning Strategy: Product Size Standardization
-**Logic:** การเปรียบเทียบราคาและผลกำไรจำเป็นต้องมีหน่วยวัดที่เป็นมาตรฐานเดียวกัน (Normalized Unit) เราจึงเลือก **"Ounces (OZ)"** เป็นหน่วยกลาง
-
-*   **Regex-Based Extraction:** สำหรับสินค้าที่ระบุขนาดเป็นรหัสที่ไม่สื่อความหมาย (เช่น `KH#`, `##########`, `NO TAG`) ระบบใช้อัลกอริทึม Regular Expression ดึงข้อมูลขนาดที่ซ่อนอยู่ในคำอธิบายสินค้า (`product_description`) แทน
-    *   *Example:* `DECECCO CAPELLINI 16OZ` -> Extracted `16 OZ`
-*   **Unit Conversion:** แปลงหน่วยวัดต่างๆ ให้เป็น OZ ทั้งหมด
-    *   `LB` -> คูณ 16
-    *   `GAL` -> คูณ 128
-    *   `FL OZ` -> ปัดเป็น `OZ`
-*   **Handling Compound Units:** กรณีหน่วยผสม (เช่น `6 LB 11 OZ`) ระบบจะคำนวณรวมเป็นค่าเดียว (`107 OZ`)
-
-### 2. Data Integration & Enrichment
-**Logic:** สร้างตารางข้อมูลกลางที่รวมทุก Dimension (Product, Store, Promo, Time) ไว้ด้วยกันเพื่อให้ง่ายต่อการวิเคราะห์แบบ Cross-dimensional
-
-*   **Merging Strategy:** ใช้ `LEFT JOIN` โดยยึด Transaction เป็นหลัก เชื่อมกับ Product (ด้วย UPC), Causal (ด้วย UPC+Store+Week), และ Store (ด้วย Store ID)
-*   **Derived Metrics:**
-    *   **Unit Price:** คำนวณจาก `dollar_sales / units` เพื่อใช้ตรวจสอบความผิดปกติของราคา
-    *   **Gross Profit Estimation:** เนื่องจากไม่มีข้อมูลต้นทุน จึงกำหนดสมมติฐาน **Gross Margin = 30%** เพื่อประมาณการกำไรขั้นต้น (ใช้เป็น Proxy ในการประเมิน ROI)
-    *   **Promotion Flags:** สร้างตัวแปร Dummy (`has_feature`, `has_display`, `has_any_promo`) เพื่อใช้แยกแง่ผลกระทบของกิจกรรมส่งเสริมการขาย
-
-### 3. Quality Assurance Checks
-*   **UPC Integrity:** ตรวจสอบสัดส่วน Transaction ที่สูญหายจากการไม่มีข้อมูล Product Master (Unmatched UPCs)
-*   **Outlier Detection:** ตรวจสอบยอดขายติดลบ (Returns) หรือยอดขายเป็นศูนย์
-
----
-
-## Technical Insights & Finding
-จากการประมวลผลข้อมูล พบประเด็นสำคัญดังนี้:
-1.  **Data Recovery:** อัลกอริทึม Cleaning สามารถกู้คืนข้อมูลขนาดสินค้า (Product Size) จากรายการที่มีปัญหาได้จำนวนมาก ทำให้ครอบคลุมสินค้าในการวิเคราะห์เพิ่มขึ้น
-2.  **Promo Complexity:** ข้อมูล Causal ระบุประเภท Feature และ Display ไว้อย่างละเอียด (`feature_desc`, `display_desc`) ซึ่งจำเป็นต้องจัดกลุ่ม (Grouping) เป็น Binary Flag เพื่อลดความซับซ้อนในโมเดล Causal Inference
-3.  **Data Completeness:** พบ UPC บางส่วนใน Transaction ที่ไม่มีใน Product Lookup ซึ่งระบบได้ทำการ Flag ไว้เพื่อไม่ให้นำไปคำนวณผิดพลาด
-
----
-
-## Detailed Action Plan
-
-หลังจากได้ข้อมูล `analysis_ready.csv` แล้ว ขั้นตอนถัดไปคือ:
-
-1.  **Step 1: Promo Incrementality Analysis (`step1_promo_incrementality.py`)**
-    *   ใช้ข้อมูลที่ Clean แล้วมาคำนวณหา Baseline Sales (ยอดขายปกติถ้าไม่มีโปรโมชั่น)
-    *   เปรียบเทียบยอดขายจริง vs Baseline เพื่อหา "True Lift" (ยอดขายส่วนเพิ่มที่แท้จริง)
-2.  **Step 2: Promo Decay & Timing (`step2_promo_decay_timing.py`)**
-    *   วิเคราะห์ผลกระทบต่อเนื่องหลังจบโปรโมชั่น (Post-promo dip)
-    *   ตรวจสอบความถี่ที่เหมาะสมในการจัดโปรโมชั่น
