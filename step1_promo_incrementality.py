@@ -298,23 +298,81 @@ lb_df.to_csv(lb_path, index=False)
 # ==============================================================================
 print_header("SECTION 5: Visualizations")
 
+# 5.0 Clear Old Charts
+# Ensure we don't present outdated charts
+for f in os.listdir(CHARTS_DIR):
+    os.remove(os.path.join(CHARTS_DIR, f))
+print_stat("Old charts cleared", CHARTS_DIR)
+
+# 5.1 Incremental Profit Leaderboard (Bar Chart) - EASIEST TO UNDERSTAND
+fig, ax = plt.subplots(figsize=(10, 8))
+plot_data = lb_df[lb_df["Significance"] != "❌"].sort_values("Incr Profit/Occ ($)", ascending=True)
+
+# Colors: Green for Profit, Red for Loss
+colors = ['#EF4444' if x < 0 else '#10B981' for x in plot_data["Incr Profit/Occ ($)"]]
+
+ax.barh(plot_data["Tactic"], plot_data["Incr Profit/Occ ($)"], color=colors, alpha=0.8)
+ax.axvline(0, color='black', linewidth=0.8)
+
+# Add value labels
+for i, v in enumerate(plot_data["Incr Profit/Occ ($)"]):
+    ax.text(v, i, f" ${v:.2f}", va='center', fontweight='bold', 
+            color='black' if v > 0 else 'red')
+
+ax.set_xlabel("Incremental Profit per Occasion ($)", fontsize=12)
+ax.set_title("True Profitability by Promotion Type\n( Fixed Cost Model )", fontsize=14, fontweight='bold')
+ax.grid(axis='x', linestyle='--', alpha=0.5)
+
+save_chart(fig, "01_profit_leaderboard.png")
+
+# 5.2 Sales Lift Leaderboard (Bar Chart)
+fig, ax = plt.subplots(figsize=(10, 8))
+plot_data = lb_df[lb_df["Significance"] != "❌"].sort_values("Lift %", ascending=True)
+
+ax.barh(plot_data["Tactic"], plot_data["Lift %"], color="#3B82F6", alpha=0.8)
+ax.axvline(0, color='black', linewidth=0.8)
+
+for i, v in enumerate(plot_data["Lift %"]):
+    ax.text(v, i, f" +{v:.1f}%", va='center', fontsize=9)
+
+ax.set_xlabel("Sales Lift (%)", fontsize=12)
+ax.set_title("Sales Uplift by Promotion Type\n(Pure Volume Effect)", fontsize=14, fontweight='bold')
+ax.grid(axis='x', linestyle='--', alpha=0.5)
+
+save_chart(fig, "02_sales_lift_leaderboard.png")
+
+
+# 5.3 Promo Effectiveness Matrix (Scatter) - ADVANCED VIEW
 fig, ax = plt.subplots(figsize=(12, 8))
 plot_data = lb_df[lb_df["Significance"] != "❌"].copy()
 
-sc = ax.scatter(plot_data["Lift %"], plot_data["Incr Profit/Occ ($)"], 
-                s=100, c=plot_data.index, cmap="viridis", alpha=0.7, edgecolors="black")
+# Add Quadrant Backgrounds
+xlim = plot_data["Lift %"].max() * 1.1
+ylim_top = plot_data["Incr Profit/Occ ($)"].max() * 1.1
+ylim_bottom = plot_data["Incr Profit/Occ ($)"].min() * 1.1
 
+ax.axhspan(0, ylim_top, xmin=0, xmax=1, color='#DCFCE7', alpha=0.2) # Top (Profit)
+ax.axhspan(ylim_bottom, 0, xmin=0, xmax=1, color='#FEE2E2', alpha=0.2) # Bottom (Loss)
+
+# Plot Points
+sc = ax.scatter(plot_data["Lift %"], plot_data["Incr Profit/Occ ($)"], 
+                s=150, c=plot_data["Incr Profit/Occ ($)"], cmap="RdYlGn", vmin=-0.5, vmax=0.5, edgecolors="black")
+
+# Labels with better avoidance or placement
 for idx, row in plot_data.iterrows():
     ax.text(row["Lift %"] + 1, row["Incr Profit/Occ ($)"], row["Tactic"], fontsize=9, fontweight='bold')
 
-ax.set_xlabel("Causal Sales Lift (%)", fontsize=12)
+ax.set_xlabel("Sales Lift (%)", fontsize=12)
 ax.set_ylabel("Incremental Profit per Occasion ($)", fontsize=12)
-ax.set_title("Promo Effectiveness Matrix (Fixed Cost Model)\nZero Line = Revenue Gain matches Cost Increase", fontsize=14, fontweight='bold')
+ax.set_title("Promo Strategy Matrix: Sales vs. Profit\n(Top = Profitable Growth, Bottom = Unprofitable Volume)", fontsize=14, fontweight='bold')
 ax.grid(True, linestyle='--', alpha=0.6)
-ax.axhline(0, color='red', linestyle='-', linewidth=1.5, label="Break-even Profit")
-ax.legend()
+ax.axhline(0, color='black', linestyle='-', linewidth=1.5) # Zero Profit Line
 
-save_chart(fig, "06_promo_effectiveness_matrix_fixed_cost.png")
+# Quadrant Labels
+ax.text(xlim*0.9, ylim_top*0.9, "HERO TACTICS 🏆\n(High Lift, High Profit)", ha='right', va='top', color='green', fontweight='bold')
+ax.text(xlim*0.9, ylim_bottom*0.9, "TOXIC VOLUME ⚠️\n(High Lift, LOSS)", ha='right', va='bottom', color='red', fontweight='bold')
+
+save_chart(fig, "03_promo_effectiveness_matrix_final.png")
 
 
 # ==============================================================================

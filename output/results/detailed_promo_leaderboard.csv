@@ -1,19 +1,19 @@
-Tactic,Lift %,Avg Margin %,Incr Sales/Occ ($),Incr Profit/Occ ($),Occasions,Total Incr Profit ($),Significance
-Feature: Front_Page_Feature,53.9,35.7,1.76,0.63,21030,13173.0,⭐⭐⭐
-Coupon,12.5,35.1,0.37,0.13,84638,10902.0,⭐⭐⭐
-Display: Rear_End_Cap,44.4,37.7,1.52,0.57,16104,9218.0,⭐⭐⭐
-Feature: Interior_Page_Feature,9.9,35.4,0.25,0.09,85564,7679.0,⭐⭐⭐
-Display: In-Shelf,45.4,38.4,1.38,0.53,14258,7587.0,⭐⭐⭐
-Display: Front_End_Cap,40.6,37.7,1.32,0.5,6967,3472.0,⭐⭐⭐
-Display: In-Aisle,35.1,38.8,1.14,0.44,4815,2126.0,⭐⭐⭐
-Display: Secondary_Location_Display,26.2,40.8,0.78,0.32,6316,1998.0,⭐⭐⭐
-Feature: Back_Page_Feature,29.2,44.1,0.77,0.34,5216,1765.0,⭐⭐⭐
-Display: Promo_Seasonal_Aisle,36.6,39.1,1.01,0.39,3619,1426.0,⭐⭐⭐
-Display: Mid-Aisle_End_Cap,34.5,37.6,1.11,0.42,3055,1279.0,⭐⭐⭐
-Feature: Wrap_Front_Feature,34.5,44.0,0.98,0.43,2918,1252.0,⭐⭐⭐
-Display: Store_Rear,36.4,40.9,1.15,0.47,2328,1093.0,⭐⭐⭐
-Display: Store_Front,43.4,40.8,1.41,0.57,1323,760.0,⭐⭐⭐
-Feature: Wrap_Back_Feature,26.5,37.6,0.76,0.29,2599,746.0,⭐⭐⭐
-Feature: Wrap_Interior_Feature,10.2,33.1,0.23,0.07,9200,687.0,⭐⭐⭐
-Feature: Interior_Page_Line_Item,13.0,35.6,0.37,0.13,2914,384.0,⭐⭐⭐
-Display: Side-Aisle_End_Cap,28.6,42.1,0.94,0.39,436,172.0,⭐⭐⭐
+Tactic,Lift %,Avg Sales ($),Avg Profit ($),Incr Profit/Occ ($),Total Incr Profit ($),Significance
+Display: Rear_End_Cap,44.4,4.93,0.02,0.15,2492.0,⭐⭐⭐
+Display: In-Shelf,45.4,4.44,0.35,0.13,1814.0,⭐⭐⭐
+Display: Secondary_Location_Display,26.2,3.73,0.71,0.17,1048.0,⭐⭐⭐
+Display: In-Aisle,35.1,4.39,0.55,0.2,960.0,⭐⭐⭐
+Display: Front_End_Cap,40.6,4.58,0.07,0.14,958.0,⭐⭐⭐
+Feature: Back_Page_Feature,29.2,3.39,0.49,0.12,607.0,⭐⭐⭐
+Display: Store_Rear,36.4,4.3,0.46,0.2,469.0,⭐⭐⭐
+Display: Mid-Aisle_End_Cap,34.5,4.35,0.31,0.14,436.0,⭐⭐⭐
+Display: Promo_Seasonal_Aisle,36.6,3.76,0.35,0.12,435.0,⭐⭐⭐
+Feature: Wrap_Front_Feature,34.5,3.8,0.41,0.14,396.0,⭐⭐⭐
+Feature: Interior_Page_Feature,9.9,2.81,0.03,0.0,340.0,⭐⭐⭐
+Display: Store_Front,43.4,4.65,0.28,0.21,284.0,⭐⭐⭐
+Feature: Wrap_Back_Feature,26.5,3.65,0.27,0.08,199.0,⭐⭐⭐
+Feature: Interior_Page_Line_Item,13.0,3.22,0.42,0.05,144.0,⭐⭐⭐
+Display: Side-Aisle_End_Cap,28.6,4.21,0.79,0.21,90.0,⭐⭐⭐
+Feature: Wrap_Interior_Feature,10.2,2.45,-0.11,-0.01,-103.0,⭐⭐⭐
+Coupon,12.5,3.29,-0.37,-0.04,-3322.0,⭐⭐⭐
+Feature: Front_Page_Feature,53.9,5.01,-1.46,-0.4,-8455.0,⭐⭐⭐
