@@ -25,14 +25,23 @@
 3.  **Causal:** ข้อมูลการส่งเสริมการขาย (Feature, Display)
 4.  **Stores:** ข้อมูลร้านค้าและภูมิภาค
 
-### 4.2 Data Merging Strategy
+### 4.2 Product Size Standardization ("The OZ Logic")
+*   **Context:** ข้อมูลขนาดสินค้า (Product Size) ในระบบมีความหลากหลายและไม่เป็นมาตรฐาน (เช่น "16 OZ", "1 LB", "16.0 OZ", "KH# 16 OZ") ทำให้ไม่สามารถเปรียบเทียบราคาต่อหน่วย (Price per Unit) ได้อย่างถูกต้อง
+*   **Cleaning Rules Implemented:**
+    1.  **Unit Conversion:** แปลงหน่วยทั้งหมดให้เป็น **Ounces (OZ)** (เช่น 1 LB -> 16 OZ)
+    2.  **Noise Removal:** ตัด Prefix/Suffix ที่ไม่จำเป็น (เช่น "KH#", "P", "CT")
+    3.  **Fraction Handling:** แปลงเลขเศษส่วน (เช่น "1/2") ให้เป็นทศนิยม (".5")
+    4.  **Typo Correction:** แก้ไขคำผิดที่พบบ่อย (เช่น "0Z" เป็น "OZ")
+*   **Outcome:** สินค้า 99% มีขนาดมาตรฐานเป็น OZ ทำให้คำนวณ Price/OZ ได้แม่นยำ
+
+### 4.3 Data Merging Strategy
 ทำการ Merge ข้อมูลด้วยกลยุทธ์ `Left Join` โดยยึด Transaction เป็นศูนย์กลาง:
 *   `Transactions` + `Products` (on UPC)
 *   `+ Causal` (on UPC, Store, Week)
 *   `+ Stores` (on Store)
 *   **Reasoning:** เพื่อรักษาทุก Transaction ไว้ และเติม Attributes ให้ครบถ้วน หากไม่มีข้อมูล Promo ในสัปดาห์นั้นๆ ให้เติมเป็น "Not on Feature/Display"
 
-### 4.3 Feature Engineering: Fixed Cost Model Implementation (Highlight)
+### 4.4 Feature Engineering: Fixed Cost Model Implementation (Highlight)
 ส่วนที่ซับซ้อนและสำคัญที่สุดคือการประมาณการต้นทุนสินค้า (Unit Cost) เพื่อหา True Profit:
 
 1.  **Base Margin Determination:**

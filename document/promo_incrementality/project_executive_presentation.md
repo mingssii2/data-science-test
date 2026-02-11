@@ -1,45 +1,37 @@
-# Causal Incrementality: Stop Guessing, Start Measuring
+# Executive Presentation: The "True Profit" Transformation (Step 1)
 
-## The "Hook": Are You Wasting 50% of Your Ad Budget?
-"ครึ่งหนึ่งของงบโฆษณาที่เสียไปคือเรื่องเปล่าประโยชน์... ปัญหาคือเราไม่รู้ว่าครึ่งไหน"  
-ประโยคนี้ยังเป็นจริงในหลายองค์กร การดูแค่ยอดขายเฉลี่ยช่วงโปรโมชั่น ไม่ใช่คำตอบ เพราะมันไม่ได้บอกว่า **"ถ้าไม่จัดโปรโมชั่น ยอดขายจะเป็นเท่าไหร่?"** เราอาจกำลังจ่ายเงินเพื่อซื้อยอดขายที่น่าจะได้มาฟรีๆ อยู่แล้ว (Subsidizing organic sales)
+## 1. The "Hook": Profit Logic vs. Sales Hype
+ในวงการค้าปลีก เรามักตื่นเต้นกับ "ยอดขายถล่มทลาย" ช่วงโปรโมชั่น แต่คำถามที่คุณควรกลัวที่สุดคือ:
+**"ยอดที่โตขึ้นมา... เรากำไรจริง หรือแค่เอาเงินไปแจกฟรี?"**
 
----
+ถ้าเราลดราคา 50% เพื่อให้ยอดขายโต 2 เท่า เราอาจจะแค่ "เสมอตัว" หรือ "เข้าเนื้อ"
+Step นี้คือการเปลี่ยนเลนส์มองธุรกิจจาก **"Volume-Driven"** เป็น **"Profit-Driven"**
 
-## Our Solution: The "True Lift" Engine
+## 2. Our Solution: Precision Profit Modeling
+เราไม่ได้แค่วิเคราะห์ข้อมูล เราสร้าง **"เครื่องเอ็กซเรย์กำไร" (Profit X-Ray Engine)**
+ด้วยการผสานข้อมูลต้นทุน (Step 0) เข้ากับโมเดลเศรษฐมิติชั้นสูง (Fixed Effects Model):
 
-เราใช้ **AI & Econometrics** (เศรษฐมิติ) วิเคราะห์ข้อมูลเชิงลึกในระดับสาขาและสัปดาห์ เพื่อหา **Causal Effect** (ผลลัพธ์ที่เป็นเหตุเป็นผลจริงๆ) ของทุกบาททุกสตางค์ที่ใช้ไป
-*   **Isolate The Signal:** ตัดปัจจัยรบกวน เช่น ทำเลดี, ลูกค้าประจำ, ช่วงเทศกาล ออกไป ให้เหลือแค่ผลจากการจัดโปรโมชั่นเพียวๆ
-*   **Measure Incremental Value:** ไม่ใช่แค่ดูยอดขายรวม (Total Sales) แต่ดูยอดขายส่วนเพิ่ม (Incremental Sales & Profit) ที่เกิดจากโปรโมชั่นจริงๆ
+*   **Isolate True Lift:** แยก "ยอดขายจากโปรโมชั่น" ออกจาก "ยอดขายที่ได้มาฟรีๆ (Organic)" อย่างเด็ดขาด
+*   **Cost Realism:** คำนวณกำไรโดยอิงจากต้นทุนสินค้าคงที่ (Fixed Unit Cost) ทำให้เห็นภาพผลตอบแทนที่แท้จริง
+*   **Synergy Scans:** ตรวจจับว่าการใช้สื่อผสม (เช่น ตั้งโชว์ + ลงใบปลิว) ช่วยเสริมแรงกัน หรือแค่ตำน้ำพริกละลายแม่น้ำ
 
----
+## 3. Key Business Insights (The "Aha!" Moment)
+1.  **The "Hidden Losers":** โปรโมชั่นบางอย่างที่ดูเหมือนขายดี (High Sales Lift) กลับรั้งท้ายในตารางกำไร (Profit Leaderboard) เพราะ Margin ที่บางเฉียบไม่คุ้มกับ Volume ที่เพิ่ม
+2.  **The "Power Couples":** การทำ Feature คู่กับ Display มักสร้างกำไรแบบก้าวกระโดด (Synergy) มากกว่าทำแยกกัน นี่คือจุดที่ควรทุ่มงบ
+3.  **Category Nuance:** สินค้าแต่ละกลุ่ม (Commodity) ต้องการ "ยาแรง" ไม่เท่ากัน การใช้โปรโมชั่นเดียวหว่านแห (One size fits all) คือการเผาเงินทิ้ง
 
-## Key Business Insights (The "Aha!" Moment)
-จากการรันโมเดลวิเคราะห์ข้อมูลจริง เราพบคีย์สำคัญดังนี้:
+## 4. Project USP (Why This Matters?)
+*   **Dollars over Units:** เราจัดลำดับความสำคัญตาม "กำไร (บาท)" ไม่ใช่ "จำนวนชิ้น"
+*   **Scientific Validation:** โมเดลผ่านการทดสอบความทนทาน (Robustness Checks) และ Sensitivity Analysis มั่นใจได้ว่าผลกำไรที่เห็นไม่ใช่ตัวเลขลวงตา
+*   **Actionable Ranking:** ผลลัพธ์ออกมาเป็น **Leaderboard** ที่บอกชัดเจนว่า: *อันดับ 1 คืออะไร? อันดับบ๊วยคืออะไร?* ง่ายต่อการตัดสินใจ
 
-*   **1. Feature & Display are Kings:** กิจกรรม **In-store Feature** และ **Display** สร้างยอดขายส่วนเพิ่ม (True Lift) ได้สูงที่สุด เพราะเป็นการกระตุ้น Impulse Purchase อย่างแท้จริง ไม่ใช่แค่การลดราคาให้คนที่ตั้งใจมาซื้ออยู่แล้ว
-*   **2. Coupon Caution:** **Coupon Types** มักแสดงผลลัพธ์ที่ผสมผสาน บางครั้งอาจเป็นการ "แจกส่วนลดฟรี" ให้ลูกค้าเดิม (Canonical Selection Bias) โดยไม่ได้ดึงยอดขายใหม่เข้ามามากเท่าที่ควร
-*   **3. Synergy Multiplier:** การทำ Feature **คู่กับ** Display ให้ผลลัพธ์แบบทวีคูณ (Synergy Effect) มากกว่าทำแยกกันอย่างชัดเจน ควรวางแผนสื่อสาร ณ จุดขายให้สอดคล้องกัน
+## 5. Business Impact & ROI
+*   **Immediate ROI:** ตัดงบโปรโมชั่นที่ "ขาดทุนกำไร" ทิ้งได้ทันที (Save Budget)
+*   **Profit Maximization:** โยกงบไปลงใน Tactic ที่ติด Top Leaderboard (Boost Profit)
+*   **Smarter Merchandising:** จัดวางสินค้า (Display) เฉพาะกลุ่มที่ให้ผลตอบแทนคุ้มค่าพื้นที่
 
----
+## 6. Recommendation & Next Steps
+*   **Adhere to the Leaderboard:** ใช้ไฟล์ `detailed_promo_leaderboard.csv` เป็นคัมภีร์ในการจัดสรรงบประมาณโปรโมชั่นรอบต่อไป
+*   **Leverage Synergies:** เน้นการทำ Combo (Feature + Display) ในกลุ่มสินค้า High Margin
+*   **Proceed to Step 2:** ตอนนี้เรารู้แล้วว่า *"โปรฯ ไหนทำกำไร"* ขั้นต่อไปคือต้องรู้ว่า *"โปรฯ บ่อยแค่ไหนถึงจะไม่พัง?"* (Timing & Frequency)
 
-## Project USP: Why This Matters?
-**"Scientific Precision over Gut Feeling"**
-โมเดลของเราสอบผ่านการทดสอบความแม่นยำทางวิทยาศาสตร์ (Robustness Checks) เช่น การทำ **Placebo Test** (ทดสอบกับข้อมูลสุ่ม) เพื่อยืนยันว่าผลลัพธ์ที่ได้ไม่ใช่เรื่องบังเอิญ เรากล้าการันตีได้ว่า **"ทุก % Lift ที่โชว์ คือของจริง ไม่ใช่ภาพลวงตา"**
-
----
-
-## Business Impact & ROI
-1.  **Budget Optimization:** สามารถโยกงบประมาณจากกิจกรรมที่ ROI ต่ำ (Low Lift) ไปสู่กิจกรรมที่ ROI สูง (High Lift) ได้ทันที
-2.  **Strategic Pricing:** เข้าใจความอ่อนไหวต่อราคาของสินค้าแต่ละตัว (Commodity Sensitivity) เพื่อตั้งราคาโปรโมชั่นให้ได้กำไรสูงสุด
-3.  **Measurable Growth:** เปลี่ยนคำว่า "น่าจะดี" ให้เป็นตัวเลข "Incremental Profit" ที่วัดผลได้จริง ($)
-
----
-
-## Recommendation & Next Steps
-**อนุมัติให้ปรับสัดส่วนงบประมาณตาม Promo Leaderboard**
-*   **Immediate Action:** เพิ่มความถี่และงบประมาณให้กับ **Top 3 Promo Types** ตามผลลัพธ์ใน Leaderboard
-*   **Stop:** ยกเลิกหรือปรับปรุงกิจกรรมที่แสดงผลลัพธ์เป็นศูนย์หรือติดลบ (No Significant Incrementality)
-*   **Next Phase:** วิเคราะห์ผลกระทบระยะยาว (Post-Promo Dip) เพื่อดูว่า "ได้ยอดวันนี้ เสียยอดวันหน้าหรือไม่?" ใน **Step 2**
-
-*(Next Step: Execute `step2_promo_decay_timing.py`)*
