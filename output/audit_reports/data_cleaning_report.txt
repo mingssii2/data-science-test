@@ -2,7 +2,115 @@
   DATA CLEANING REPORT
   Generated: 2026-02-11 11:36:43
 ================================================================================
+(.venv) PS D:\CPF_Test\data_science> python step1_promo_incrementality.py
 
+================================================================================
+  SECTION 1: Loading & Preparing Data
+================================================================================
+    • Rows: 5,197,681
+
+  ── Calculating True Profit (Margin Logic) ──────────────────────
+    Margin Samples:
+    commodity                 brand  margin_pct
+        pasta               Barilla        0.30
+  pasta sauce              Bertolli        0.35
+pancake mixes           Hungry Jack        0.35
+        pasta         Private Label        0.40
+        pasta Private Label Premium        0.40
+  pasta sauce                 Prego        0.35
+       syrups           Hungry Jack        0.40
+  pasta sauce                  Ragu        0.35
+       syrups           Aunt Jemima        0.40
+        pasta           San Giorgio        0.30
+
+  ── Feature Engineering: Drill-Down Dummies ─────────────────────
+    • Feature Types: ['Front Page Feature', 'Interior Page Feature', 'Wrap Back Feature', 'Wrap Interior Feature', 'Interior Page Line Item', 'Back Page Feature', 'Wrap Front Feature']
+    • Display Types: ['In-Aisle', 'Secondary Location Display', 'Rear End Cap', 'Front End Cap', 'Mid-Aisle End Cap', 'In-Shelf', 'Side-Aisle End Cap', 'Store Rear', 'Store Front', 'Promo/Seasonal Aisle']
+
+================================================================================
+  SECTION 2: Creating Store-Week-UPC Panel
+================================================================================
+    • Panel Rows: 3,473,103
+
+================================================================================
+  SECTION 3: Fixed Effects Regression (Drill-Down)
+================================================================================
+    Computing within-transformation (demeaning)...
+
+  ── Model Results: Granular Promo Effects ───────────────────────
+                           Variable   Lift %  P-value  Significant
+                     log_unit_price 123.4752      0.0         True
+        Feature: Front_Page_Feature  53.8829      0.0         True
+                  Display: In-Shelf  45.3584      0.0         True
+              Display: Rear_End_Cap  44.4185      0.0         True
+               Display: Store_Front  43.4147      0.0         True
+             Display: Front_End_Cap  40.5973      0.0         True
+      Display: Promo_Seasonal_Aisle  36.5545      0.0         True
+                Display: Store_Rear  36.3828      0.0         True
+                  Display: In-Aisle  35.0742      0.0         True
+        Feature: Wrap_Front_Feature  34.5219      0.0         True
+         Display: Mid-Aisle_End_Cap  34.4504      0.0         True
+         Feature: Back_Page_Feature  29.1837      0.0         True
+        Display: Side-Aisle_End_Cap  28.6275      0.0         True
+         Feature: Wrap_Back_Feature  26.4793      0.0         True
+Display: Secondary_Location_Display  26.2208      0.0         True
+   Feature: Interior_Page_Line_Item  12.9967      0.0         True
+                             Coupon  12.5333      0.0         True
+     Feature: Wrap_Interior_Feature  10.1786      0.0         True
+     Feature: Interior_Page_Feature   9.9244      0.0         True
+
+================================================================================
+  SECTION 4: Incremental Profit Leaderboard (Drill-Down)
+================================================================================
+                             Tactic  Lift %  Avg Margin %  Incr Sales/Occ ($)  Incr Profit/Occ ($)  Occasions  Total Incr Profit ($) Significance
+        Feature: Front_Page_Feature    53.9          35.7                1.76                 0.63      21030                13173.0          ⭐⭐⭐
+                             Coupon    12.5          35.1                0.37                 0.13      84638                10902.0          ⭐⭐⭐
+              Display: Rear_End_Cap    44.4          37.7                1.52                 0.57      16104                 9218.0          ⭐⭐⭐
+     Feature: Interior_Page_Feature     9.9          35.4                0.25                 0.09      85564                 7679.0          ⭐⭐⭐
+                  Display: In-Shelf    45.4          38.4                1.38                 0.53      14258                 7587.0          ⭐⭐⭐
+             Display: Front_End_Cap    40.6          37.7                1.32                 0.50       6967                 3472.0          ⭐⭐⭐
+                  Display: In-Aisle    35.1          38.8                1.14                 0.44       4815                 2126.0          ⭐⭐⭐
+Display: Secondary_Location_Display    26.2          40.8                0.78                 0.32       6316                 1998.0          ⭐⭐⭐
+         Feature: Back_Page_Feature    29.2          44.1                0.77                 0.34       5216                 1765.0          ⭐⭐⭐
+      Display: Promo_Seasonal_Aisle    36.6          39.1                1.01                 0.39       3619                 1426.0          ⭐⭐⭐
+         Display: Mid-Aisle_End_Cap    34.5          37.6                1.11                 0.42       3055                 1279.0          ⭐⭐⭐
+        Feature: Wrap_Front_Feature    34.5          44.0                0.98                 0.43       2918                 1252.0          ⭐⭐⭐
+                Display: Store_Rear    36.4          40.9                1.15                 0.47       2328                 1093.0          ⭐⭐⭐
+               Display: Store_Front    43.4          40.8                1.41                 0.57       1323                  760.0          ⭐⭐⭐
+         Feature: Wrap_Back_Feature    26.5          37.6                0.76                 0.29       2599                  746.0          ⭐⭐⭐
+     Feature: Wrap_Interior_Feature    10.2          33.1                0.23                 0.07       9200                  687.0          ⭐⭐⭐
+   Feature: Interior_Page_Line_Item    13.0          35.6                0.37                 0.13       2914                  384.0          ⭐⭐⭐
+        Display: Side-Aisle_End_Cap    28.6          42.1                0.94                 0.39        436                  172.0          ⭐⭐⭐
+    • Leaderboard saved: output\results\detailed_promo_leaderboard.csv
+
+================================================================================
+  SECTION 5: Visualizations
+================================================================================
+    • Chart saved: output\charts\step1_promo_incrementality\06_promo_effectiveness_matrix.png
+
+  ── Private Label vs National Brand Analysis ────────────────────
+Traceback (most recent call last):
+  File "D:\CPF_Test\data_science\.venv\Lib\site-packages\pandas\core\indexes\base.py", line 3641, in get_loc
+    return self._engine.get_loc(casted_key)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "pandas/_libs/index.pyx", line 168, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/index.pyx", line 197, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7668, in pandas._libs.hashtable.PyObjectHashTable.get_item
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7676, in pandas._libs.hashtable.PyObjectHashTable.get_item
+KeyError: 'log_sales_within'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\CPF_Test\data_science\step1_promo_incrementality.py", line 369, in <module>
+    Y_pl = panel_pl["log_sales_within"]
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\CPF_Test\data_science\.venv\Lib\site-packages\pandas\core\frame.py", line 4378, in __getitem__
+    indexer = self.columns.get_loc(key)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\CPF_Test\data_science\.venv\Lib\site-packages\pandas\core\indexes\base.py", line 3648, in get_loc
+    raise KeyError(key) from err
+KeyError: 'log_sales_within'
 1. RAW DATA SUMMARY
    Transactions: 5,197,681 rows × 11 cols
    Products: 927 rows × 5 cols
