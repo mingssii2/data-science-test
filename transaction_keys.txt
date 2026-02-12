@@ -1,0 +1,6 @@
+Total Rows: 5197681
+Unique Basket: 3316349
+Unique Basket+UPC: 5197681
+Unique Store+Basket+UPC: 5197681
+Is Basket+UPC Unique? True
+Is Store+Basket+UPC Unique? True
