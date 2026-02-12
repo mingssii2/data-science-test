@@ -1,4 +1,0 @@
-Rank,Promo Type,Causal Effect (%),Avg Sales ($/occasion),Incr Sales ($/occ),Incr Profit ($/occ),Total Occasions,Total Incr Sales ($),Total Incr Profit ($),p-value,Significant
-1,Display,41.56,4.46,1.85,0.56,59221,109828.0,32949.0,0.0,✅
-2,Feature,17.48,3.21,0.56,0.17,129441,72715.0,21815.0,0.0,✅
-3,Coupon,13.34,3.29,0.44,0.13,84638,37151.0,11145.0,0.0,✅
