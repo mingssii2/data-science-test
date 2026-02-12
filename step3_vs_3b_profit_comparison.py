@@ -1,3 +1,13 @@
+"""
+Step 3 vs 3b: Profit Comparison
+Compare All-Promo profitability (Step 3) with Display-Only profitability (Step 3b).
+
+Charts:
+1. Net Profit Impact Comparison ($) — grouped bar chart
+2. ROI Comparison (%) — grouped bar chart  
+3. Efficiency Shift — arrow chart (Sales Lift vs Profit Impact)
+4. Executive Summary Table — exported as CSV
+"""
 
 import pandas as pd
 import numpy as np
@@ -29,91 +39,123 @@ COLORS = {
 def save_chart(fig, filename):
     path = os.path.join(CHARTS_DIR, filename)
     fig.savefig(path, dpi=150, bbox_inches='tight', facecolor='white')
-    print(f"Saved: {path}")
+    print(f"  Saved: {path}")
     plt.close(fig)
 
 # ── Data Loading ──────────────────────────────────────────────────────────────
+print("=" * 60)
+print("Step 3 vs 3b: Profit Comparison")
+print("=" * 60)
 
-print("Loading data...")
+print("\nLoading data...")
 
-# 1. Step 3 (All Promo) - Waterfall Data (Net Profit Impact)
+# 1. Step 3 (All Promo) — now has consistent columns
 try:
     df_step3 = pd.read_csv(os.path.join(RESULTS_DIR, "product_profit_waterfall.csv"))
-    # We need Sales Lift % as well. Check if it's there, if not load recommendations
-    if "Sales Lift (%)" not in df_step3.columns:
-         try:
-             recos = pd.read_csv(os.path.join(RESULTS_DIR, "strategic_recommendations.csv"))
-             # Clean up Lift column string "25.5%" -> 25.5
-             recos["Sales Lift (%)"] = recos["Lift"].str.replace("%", "").astype(float)
-             df_step3 = pd.merge(df_step3, recos[["Commodity", "Sales Lift (%)"]], on="Commodity", how="left")
-         except:
-             # Fallback: Calculate from raw numbers if available in waterfall?
-             # Try to find "Lift %" or "Sales Lift (%)"
-             if "Lift %" in df_step3.columns:
-                 df_step3["Sales Lift (%)"] = df_step3["Lift %"]
-             elif "Volume Effect" in df_step3.columns and "Baseline Profit" in df_step3.columns:
-                 # ESTIMATE from Volume Effect if column missing
-                 df_step3["Sales Lift (%)"] = (df_step3["Volume Effect"] / df_step3["Baseline Profit"] * 100).fillna(0)
-             else:
-                 df_step3["Sales Lift (%)"] = 0 # Safety
-             
     df_step3["Scenario"] = "All Promo"
-    df_step3["Profit Impact ($)"] = df_step3["Net Profit Impact"]
-    
+    print(f"  ✅ Step 3 loaded: {len(df_step3)} commodities")
+    print(f"     Columns: {df_step3.columns.tolist()}")
 except FileNotFoundError:
-    print("Error: Step 3 results not found.")
+    print("  ❌ Step 3 results not found.")
     df_step3 = pd.DataFrame()
 
-# 2. Step 3b (Display Only)
+# 2. Step 3b (Display Only) — now has consistent columns  
 try:
     df_step3b = pd.read_csv(os.path.join(STEP3B_DIR, "display_profitability.csv"))
     df_step3b["Scenario"] = "Display Only"
-    # Ensure column names match
-    # It has "Sales Lift (%)" and "Profit Impact ($)" already
+    print(f"  ✅ Step 3b loaded: {len(df_step3b)} commodities")
+    print(f"     Columns: {df_step3b.columns.tolist()}")
 except FileNotFoundError:
-    print("Error: Step 3b results not found.")
+    print("  ❌ Step 3b results not found.")
     df_step3b = pd.DataFrame()
 
-# Combine
-cols = ["Commodity", "Scenario", "Sales Lift (%)", "Profit Impact ($)"]
-df_combined = pd.concat([
-    df_step3[cols] if not df_step3.empty else pd.DataFrame(),
-    df_step3b[cols] if not df_step3b.empty else pd.DataFrame()
-], ignore_index=True)
-
-if df_combined.empty:
-    print("No data found. Exiting.")
+if df_step3.empty or df_step3b.empty:
+    print("\n❌ Missing data from one or both steps. Exiting.")
     exit()
 
+# ── Prepare unified comparison data ──────────────────────────────────────────
+# Both step3 and step3b now export consistent columns:
+# "Commodity", "Sales Lift (%)", "Profit Impact ($)", "ROI (%)"
+COMMON_COLS = ["Commodity", "Scenario", "Sales Lift (%)", "Profit Impact ($)", "ROI (%)"]
+
+# Verify columns exist
+for col in ["Sales Lift (%)", "Profit Impact ($)", "ROI (%)"]:
+    if col not in df_step3.columns:
+        print(f"  ⚠️ Missing '{col}' in Step 3 output.")
+    if col not in df_step3b.columns:
+        print(f"  ⚠️ Missing '{col}' in Step 3b output.")
+
+df_combined = pd.concat([
+    df_step3[COMMON_COLS],
+    df_step3b[COMMON_COLS]
+], ignore_index=True)
+
+print(f"\n  Combined data: {len(df_combined)} rows")
+
 # ── Chart 1: Net Profit Impact Comparison ($) ─────────────────────────────────
-plt.figure(figsize=(12, 6))
+print("\nGenerating Chart 1: Profit Impact Comparison...")
 
-# Sort by Profit Impact of Display Only for better readability
-order = df_combined[df_combined["Scenario"]=="Display Only"].sort_values("Profit Impact ($)", ascending=False)["Commodity"]
-sns.barplot(data=df_combined, x="Commodity", y="Profit Impact ($)", hue="Scenario", 
-            palette=COLORS, order=order)
+fig, ax = plt.subplots(figsize=(12, 6))
 
-plt.axhline(0, color='black', linewidth=0.8)
-plt.title("Net Profit Impact: All Promo vs Display Only ($)", fontsize=14, fontweight='bold', pad=20)
-plt.ylabel("Net Weekly Profit Impact ($)")
-plt.xlabel("")
-plt.legend(title=None)
+# Sort by Profit Impact of Display Only for readability
+order = df_combined[df_combined["Scenario"] == "Display Only"].sort_values(
+    "Profit Impact ($)", ascending=False
+)["Commodity"]
+
+sns.barplot(data=df_combined, x="Commodity", y="Profit Impact ($)", hue="Scenario",
+            palette=COLORS, order=order, ax=ax)
+
+ax.axhline(0, color='black', linewidth=0.8)
+ax.set_title("Net Profit Impact: All Promo vs Display Only ($)", 
+             fontsize=14, fontweight='bold', pad=20)
+ax.set_ylabel("Net Weekly Profit Impact ($)")
+ax.set_xlabel("")
+ax.legend(title=None, loc='upper right')
 
 # Add value labels
-ax = plt.gca()
 for container in ax.containers:
     ax.bar_label(container, fmt='$%.0f', padding=3, fontsize=9)
 
-save_chart(plt.gcf(), "01_profit_impact_comparison.png")
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
 
-# ── Chart 2: Efficiency Shift (Sales Lift vs Profit Impact) ───────────────────
-# We want to show the specific SHIFT for each commodity
-pivot = df_combined.pivot(index="Commodity", columns="Scenario", values=["Sales Lift (%)", "Profit Impact ($)"])
+save_chart(fig, "01_profit_impact_comparison.png")
 
-# Fill NaN with 0 to ensure all categories are plotted even if data is missing in one scenario
+# ── Chart 2: ROI Comparison (%) ─────────────────────────────────────────────
+print("Generating Chart 2: ROI Comparison...")
+
+fig, ax = plt.subplots(figsize=(12, 6))
+
+# Cap extreme ROI values for better visualization
+df_combined_viz = df_combined.copy()
+df_combined_viz["ROI (%) Capped"] = df_combined_viz["ROI (%)"].clip(-500, 1000)
+
+sns.barplot(data=df_combined_viz, x="Commodity", y="ROI (%) Capped", hue="Scenario",
+            palette=COLORS, order=order, ax=ax)
+
+ax.axhline(0, color='black', linewidth=0.8)
+ax.set_title("ROI Comparison: All Promo vs Display Only (%)\n(Consistent Formula: Net Impact / Investment)", 
+             fontsize=14, fontweight='bold', pad=20)
+ax.set_ylabel("ROI (%)")
+ax.set_xlabel("")
+ax.legend(title=None, loc='upper right')
+
+for container in ax.containers:
+    ax.bar_label(container, fmt='%.0f%%', padding=3, fontsize=9)
+
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+save_chart(fig, "02_roi_comparison.png")
+
+# ── Chart 3: Efficiency Shift (Sales Lift vs Profit Impact) ───────────────────
+print("Generating Chart 3: Efficiency Shift...")
+
+pivot = df_combined.pivot(index="Commodity", columns="Scenario", 
+                          values=["Sales Lift (%)", "Profit Impact ($)"])
 pivot = pivot.fillna(0)
 
-plt.figure(figsize=(12, 10))
+fig, ax = plt.subplots(figsize=(12, 10))
 
 texts = []
 for commodity in pivot.index:
@@ -121,46 +163,100 @@ for commodity in pivot.index:
     x1 = pivot.loc[commodity, ("Sales Lift (%)", "All Promo")]
     y1 = pivot.loc[commodity, ("Profit Impact ($)", "All Promo")]
     
-    # Display Point
+    # Display Only Point
     x2 = pivot.loc[commodity, ("Sales Lift (%)", "Display Only")]
     y2 = pivot.loc[commodity, ("Profit Impact ($)", "Display Only")]
     
-    # Draw Line
+    # Arrow from All Promo → Display Only
     color = COLORS["Gain"] if y2 > y1 else COLORS["Loss"]
-    plt.plot([x1, x2], [y1, y2], color="gray", alpha=0.3, zorder=1, linestyle='--')
+    
+    # Draw arrow
+    ax.annotate("", xy=(x2, y2), xytext=(x1, y1),
+                arrowprops=dict(arrowstyle='->', color=color, lw=1.5, alpha=0.7))
     
     # Plot Points
-    plt.scatter(x1, y1, color=COLORS["All Promo"], s=100, zorder=2, edgecolors='white', alpha=0.8)
-    plt.scatter(x2, y2, color=COLORS["Display Only"], s=100, zorder=2, edgecolors='white', alpha=1.0)
+    ax.scatter(x1, y1, color=COLORS["All Promo"], s=120, zorder=3, 
+              edgecolors='white', linewidth=1.5, alpha=0.9)
+    ax.scatter(x2, y2, color=COLORS["Display Only"], s=120, zorder=3, 
+              edgecolors='white', linewidth=1.5, alpha=1.0)
     
-    # Prepare label for adjustText (label at the Display Only point for clarity, or midpoint)
-    # Using Display Only point as the anchor for the label often works better for "where we ended up"
-    # Or midpoint. Let's try midpoint but let adjustText handle the move.
-    texts.append(plt.text((x1+x2)/2, (y1+y2)/2, commodity, ha='center', fontsize=9, fontweight='bold', color=color))
+    # Label at midpoint
+    texts.append(ax.text((x1+x2)/2, (y1+y2)/2, commodity, 
+                         ha='center', fontsize=9, fontweight='bold', color=color))
 
-plt.axhline(0, color='gray', linestyle='-', linewidth=0.8, alpha=0.5)
-plt.axvline(0, color='gray', linestyle='-', linewidth=0.8, alpha=0.5)
-plt.xlabel("Sales Lift (%)", fontsize=12)
-plt.ylabel("Net Profit Impact ($)", fontsize=12)
-plt.title("Strategy Shift: Trading Volume for Profit?\n(Arrow indicates shift from 'All Promo' to 'Display Only')", fontsize=14, fontweight='bold', pad=15)
+ax.axhline(0, color='gray', linestyle='-', linewidth=0.8, alpha=0.5)
+ax.axvline(0, color='gray', linestyle='-', linewidth=0.8, alpha=0.5)
+ax.set_xlabel("Sales Lift (%)", fontsize=12)
+ax.set_ylabel("Net Profit Impact ($)", fontsize=12)
+ax.set_title("Strategy Shift: Trading Volume for Profit?\n(Arrow: All Promo → Display Only)", 
+             fontsize=14, fontweight='bold', pad=15)
 
 # Legend
 from matplotlib.lines import Line2D
 legend_elements = [
-    Line2D([0], [0], marker='o', color='w', markerfacecolor=COLORS["All Promo"], markersize=10, label='All Promo'),
-    Line2D([0], [0], marker='o', color='w', markerfacecolor=COLORS["Display Only"], markersize=10, label='Display Only'),
-    Line2D([0], [0], color=COLORS["Gain"], label='Improved Profit'),
-    Line2D([0], [0], color=COLORS["Loss"], label='Reduced Profit')
+    Line2D([0], [0], marker='o', color='w', markerfacecolor=COLORS["All Promo"], 
+           markersize=10, label='All Promo'),
+    Line2D([0], [0], marker='o', color='w', markerfacecolor=COLORS["Display Only"], 
+           markersize=10, label='Display Only'),
+    Line2D([0], [0], color=COLORS["Gain"], lw=2, label='Improved Profit'),
+    Line2D([0], [0], color=COLORS["Loss"], lw=2, label='Reduced Profit')
 ]
-plt.legend(handles=legend_elements, loc='upper left', frameon=True, fancybox=True, framealpha=0.9)
+ax.legend(handles=legend_elements, loc='upper left', frameon=True, fancybox=True, framealpha=0.9)
 
-# Adjust texts to avoid overlap
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+# Try adjustText for label clarity
 try:
     from adjustText import adjust_text
     adjust_text(texts, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
 except ImportError:
-    print("adjustText not found, skipping label adjustment.")
+    print("  ⚠️ adjustText not found, skipping label adjustment.")
 
-save_chart(plt.gcf(), "02_efficiency_shift.png")
+save_chart(fig, "03_efficiency_shift.png")
 
+# ── Executive Summary Table ──────────────────────────────────────────────────
+print("\nGenerating Executive Summary...")
+
+summary = []
+for commodity in df_step3["Commodity"].unique():
+    s3 = df_step3[df_step3["Commodity"] == commodity].iloc[0]
+    s3b_match = df_step3b[df_step3b["Commodity"] == commodity]
+    
+    if s3b_match.empty:
+        continue
+    s3b = s3b_match.iloc[0]
+    
+    profit_change = s3b["Profit Impact ($)"] - s3["Profit Impact ($)"]
+    
+    summary.append({
+        "Commodity": commodity,
+        "All Promo Sales Lift (%)": round(s3["Sales Lift (%)"], 1),
+        "Display Sales Lift (%)": round(s3b["Sales Lift (%)"], 1),
+        "All Promo Profit ($)": round(s3["Profit Impact ($)"], 2),
+        "Display Profit ($)": round(s3b["Profit Impact ($)"], 2),
+        "Profit Change ($)": round(profit_change, 2),
+        "All Promo ROI (%)": round(s3["ROI (%)"], 1),
+        "Display ROI (%)": round(s3b["ROI (%)"], 1),
+        "Recommendation": "Switch to Display" if s3b["Profit Impact ($)"] > s3["Profit Impact ($)"] else "Keep Mix"
+    })
+
+summary_df = pd.DataFrame(summary)
+summary_path = os.path.join(CHARTS_DIR, "executive_summary.csv")
+summary_df.to_csv(summary_path, index=False)
+print(f"  ✅ Saved: {summary_path}")
+
+# Print summary to console
+print("\n" + "=" * 60)
+print("Executive Summary: All Promo vs Display Only")
+print("=" * 60)
+for _, row in summary_df.iterrows():
+    arrow = "↑" if row["Profit Change ($)"] > 0 else "↓"
+    print(f"\n  {row['Commodity']}:")
+    print(f"    Profit: ${row['All Promo Profit ($)']:+.2f} → ${row['Display Profit ($)']:+.2f} ({arrow} ${row['Profit Change ($)']:+.2f})")
+    print(f"    ROI:    {row['All Promo ROI (%)']:+.1f}% → {row['Display ROI (%)']:+.1f}%")
+    print(f"    → {row['Recommendation']}")
+
+print("\n" + "=" * 60)
 print("Step 3 vs 3b Profit Comparison Complete.")
+print("=" * 60)

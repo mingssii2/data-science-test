@@ -17,6 +17,7 @@ import os
 import json
 import sys
 import traceback
+from scipy import stats
 
 # Configuration
 CLEAN_DATA_DIR = "output/clean_data"
@@ -143,18 +144,24 @@ try:
     
     if "Commodity" not in lift_df.columns:
          log(f"❌ CRITICAL: 'Commodity' not in lift_df. Columns: {lift_df.columns}")
-         # Fallback logic
          if "commodity" in lift_df.columns:
              lift_df = lift_df.rename(columns={"commodity": "Commodity"})
          else:
-             lift_df.rename(columns={lift_df.columns[5]: "Commodity"}, inplace=True) # Likely pos 5?
+             lift_df.rename(columns={lift_df.columns[5]: "Commodity"}, inplace=True)
 
-    # Filter for significant & positive lifts only (conservative approach)
-    # Or just average all significant ones to get a "General Promo Lift Capability"
-    sig_lift = lift_df[lift_df["Significant"] == True]
-    # Group by Commodity to get average expected lift from effective promos
-    model_lift_map = sig_lift.groupby("Commodity")["Lift %"].mean().to_dict()
-    log(f"  Loaded Step 1 Lift for commodities: {len(model_lift_map)}")
+    # FIX #2: Filter out log_unit_price — it's NOT a promo tactic
+    lift_df_promo = lift_df[~lift_df["Variable"].str.contains("log_unit_price", case=False, na=False)]
+    log(f"  Filtered out log_unit_price. Rows: {len(lift_df)} → {len(lift_df_promo)}")
+
+    # Filter for significant lifts only (conservative approach)
+    sig_lift = lift_df_promo[lift_df_promo["Significant"] == True]
+    
+    # FIX #5: Use MEDIAN instead of MEAN for robust aggregation
+    # Mean is inflated by outlier tactics (e.g., Wrap Front Feature 120% lift)
+    model_lift_map = sig_lift.groupby("Commodity")["Lift %"].median().to_dict()
+    log(f"  Loaded Step 1 Lift (median) for commodities: {len(model_lift_map)}")
+    for c, l in model_lift_map.items():
+        log(f"    {c}: {l:.2f}%")
 except FileNotFoundError:
     log("⚠️ Step 1 'commodity_lift.csv' not found. Falling back to Simple Average (Not Recommended).")
     model_lift_map = {}
@@ -173,8 +180,6 @@ results = []
 for _, row in profit_pivot.iterrows():
     commodity = row["commodity"]
     
-    # Loop Logic (Modified)
-    
     # 2.2 DERIVE KEY METRICS
     base_sales = row["baseline_sales"]
     base_units = row["baseline_units"]
@@ -188,16 +193,26 @@ for _, row in profit_pivot.iterrows():
         lift_source = "Simple Avg"
     else:
         sales_lift_pct = model_lift / 100.0
-        lift_source = "Step 1 Model"
+        lift_source = "Step 1 Model (median)"
+
+    # FIX #3: Statistical Significance Test (Mann-Whitney U)
+    promo_weekly_sales = weekly_df[(weekly_df["commodity"] == commodity) & (weekly_df["is_promo_week"] == 1)]["weekly_sales"]
+    base_weekly_sales = weekly_df[(weekly_df["commodity"] == commodity) & (weekly_df["is_promo_week"] == 0)]["weekly_sales"]
+    
+    if len(promo_weekly_sales) >= 5 and len(base_weekly_sales) >= 5:
+        stat, p_value = stats.mannwhitneyu(
+            promo_weekly_sales, base_weekly_sales, alternative='two-sided'
+        )
+        is_significant = p_value < 0.05
+    else:
+        p_value = float('nan')
+        is_significant = False
         
-    # Volume Effect = Profit form Incremental Sales (assuming Baseline Margin)
-    # Incr Sales = Base Sales * Lift
+    # Volume Effect = Profit from Incremental Sales (assuming Baseline Margin)
     increment_sales = base_sales * sales_lift_pct
     volume_effect = increment_sales * row["baseline_margin"]
     
     # Price Effect (Markdown Cost)
-    # We define Price Effect as the loss due to price reduction on the TOTAL promo volume.
-    # Total Promo Unit (Theoretical) = Base Units * (1 + Lift)
     promo_units_theo = base_units * (1 + sales_lift_pct)
     
     # Calculate implied prices
@@ -210,38 +225,33 @@ for _, row in profit_pivot.iterrows():
     if row["promo_units_observed"] > 0:
         promo_price_implied = row["promo_sales"] / row["promo_units_observed"]
     else:
-        promo_price_implied = base_price_implied # No promo data?
+        promo_price_implied = base_price_implied
         
     price_diff = base_price_implied - promo_price_implied
-    # If price diff < 0 (Price increased?), set to 0. 
     markdown_per_unit = max(0, price_diff)
     
-    # Markdown Cost = Total Promo Units * Markdown per Unit
-    # This is the "Investment"
     markdown_cost = promo_units_theo * markdown_per_unit
-    
-    # Price Effect is negative of Markdown Cost
     price_effect = -markdown_cost
     
-    # 3. Cannibalization
-    cannibal_rate = cannibal_map.get(commodity, 0)
-    cannibal_rate = max(0, cannibal_rate)
+    # 3. Cannibalization (FIX #6: Track halo effect separately)
+    raw_cannibal_rate = cannibal_map.get(commodity, 0)
+    cannibal_rate = max(0, raw_cannibal_rate)
     cannibalization_cost = -1 * (increment_sales * cannibal_rate * row["baseline_margin"])
     
-    # 4. Net Profit Impact
-    net_profit_impact = volume_effect + price_effect + cannibalization_cost
+    # Halo Benefit: If cannibalization rate is negative, it means promo helps category
+    halo_benefit = 0
+    if raw_cannibal_rate < 0:
+        halo_benefit = abs(raw_cannibal_rate) * increment_sales * row["baseline_margin"]
+    
+    # 4. Net Profit Impact (including halo benefit)
+    net_profit_impact = volume_effect + price_effect + cannibalization_cost + halo_benefit
     
     # 5. ROI Calculation
-    # ROI = Net Impact / Investment
-    # Investment = Markdown Cost + Ad Spend (unknown, assume 0)
     investment = markdown_cost
     
-    # Handling Edge Cases for ROI
     if investment < 1: 
-        # Display Only or Price Increase scenario
-        # ROI is mathematically infinite.
         if net_profit_impact > 0:
-             ROI = 9.99 # Cap at 999%
+             ROI = 9.99
              roi_note = "Max (No Cost)"
         else:
              ROI = -9.99
@@ -250,54 +260,87 @@ for _, row in profit_pivot.iterrows():
         ROI = net_profit_impact / investment
         roi_note = "Standard"
 
-    try:
-        results.append({
-            "Commodity": commodity,
-            "Baseline Profit": row["baseline_profit"],
-            "Lift Source": lift_source,
-            "Lift %": sales_lift_pct * 100,
-            "Volume Effect": volume_effect,
-            "Price Effect": price_effect, # Now explicit Markdown Cost
-            "Cannibalization Cost": cannibalization_cost,
-            "Net Profit Impact": net_profit_impact,
-            "Investment ($)": investment,
-            "ROI (%)": ROI * 100,
-            "Cannibal Rate Used": cannibal_rate
-        })
-    except NameError as e:
-        log(f"Error in {commodity}: {e}")
-        # Assuming baseline_profit meant row["baseline_profit"]
-        # Fixing undefined variable if any
-        continue
+    results.append({
+        "Commodity": commodity,
+        "Baseline Profit": row["baseline_profit"],
+        "Lift Source": lift_source,
+        "Lift %": sales_lift_pct * 100,
+        "Sales Lift (%)": sales_lift_pct * 100,
+        "Volume Effect": volume_effect,
+        "Price Effect": price_effect,
+        "Cannibalization Cost": cannibalization_cost,
+        "Halo Benefit": halo_benefit,
+        "Net Profit Impact": net_profit_impact,
+        "Profit Impact ($)": net_profit_impact,
+        "Investment ($)": investment,
+        "ROI (%)": ROI * 100,
+        "Cannibal Rate Used": cannibal_rate,
+        "Halo Rate": min(0, raw_cannibal_rate),
+        "P-value (Lift)": p_value,
+        "Significant": is_significant
+    })
 
 
 waterfall_df = pd.DataFrame(results)
 waterfall_df.to_csv(os.path.join(RESULTS_DIR, "product_profit_waterfall.csv"), index=False)
 
-# Waterfall Chart Visualization
+# Waterfall Chart Visualization (Proper stacked waterfall)
 for _, row in waterfall_df.iterrows():
-    plt.figure(figsize=(10, 6))
+    fig, ax = plt.subplots(figsize=(10, 6))
     components = ['Volume Effect', 'Price Effect', 'Cannibalization', 'Net Impact']
     values = [row['Volume Effect'], row['Price Effect'], row['Cannibalization Cost'], row['Net Profit Impact']]
-    colors = ['green', 'red', 'orange', 'blue' if row['Net Profit Impact'] > 0 else 'red']
     
-    # Calculation for connector lines
-    base = 0
-    running_sum = [base]
-    for v in values[:-1]:
-        base += v
-        running_sum.append(base)
-        
-    plt.bar(components[:-1], values[:-1], bottom=[0 if v >= 0 else v for v in values[:-1]], color=colors[:-1]) # Simplified
-    plt.bar(components[-1], values[-1], color=colors[-1])
+    # Colors based on positive/negative values
+    bar_colors = []
+    for i, v in enumerate(values):
+        if i == len(values) - 1:  # Net Impact
+            bar_colors.append('#2563EB' if v > 0 else '#DC2626')
+        elif v >= 0:
+            bar_colors.append('#059669')  # Green for positive
+        else:
+            bar_colors.append('#DC2626')  # Red for negative
     
-    plt.title(f"Profit Waterfall: {row['Commodity']}\nNet Impact: ${row['Net Profit Impact']:.2f}")
-    plt.axhline(0, color='black', linewidth=0.8)
-    plt.ylabel("Weekly Profit Impact ($)")
+    # Calculate proper bottom positions for waterfall
+    # Component bars stack from running sum; Net Impact bar starts from 0
+    bottoms = [0.0]  # Volume Effect starts at 0
+    for v in values[:-2]:  # Running sum for Price Effect, Cannibalization
+        bottoms.append(bottoms[-1] + v)
+    # Net Impact bar starts from 0 (it's the final result, not stacked)
+    bottoms.append(0.0)
     
-    plt.tight_layout()
-    plt.savefig(os.path.join(OUTPUT_DIR, f"waterfall_{row['Commodity']}.png"))
-    plt.close()
+    # For negative values, bottom needs adjustment (bar goes downward from bottom)
+    adjusted_bottoms = []
+    for b, v in zip(bottoms, values):
+        if v >= 0:
+            adjusted_bottoms.append(b)
+        else:
+            adjusted_bottoms.append(b + v)  # Shift bottom down by value
+    
+    bars = ax.bar(components, [abs(v) for v in values], bottom=adjusted_bottoms, 
+                  color=bar_colors, edgecolor='white', linewidth=1.5, width=0.6)
+    
+    # Add connector lines between waterfall bars
+    for i in range(len(values) - 2):  # Connect component bars
+        conn_y = bottoms[i] + values[i]
+        ax.plot([i - 0.3, i + 1.3], [conn_y, conn_y], color='gray', linewidth=0.8, linestyle='--', alpha=0.6)
+    
+    # Add value labels on bars
+    for bar_obj, v in zip(bars, values):
+        label = f'${v:+,.0f}' if abs(v) > 0.01 else '$0'
+        y_pos = bar_obj.get_y() + bar_obj.get_height() / 2
+        ax.text(bar_obj.get_x() + bar_obj.get_width() / 2, y_pos, label,
+                ha='center', va='center', fontsize=10, fontweight='bold', color='white')
+    
+    ax.axhline(0, color='black', linewidth=0.8)
+    ax.set_title(f"Profit Waterfall: {row['Commodity']}\nNet Impact: ${row['Net Profit Impact']:+,.2f}", 
+                 fontsize=13, fontweight='bold')
+    ax.set_ylabel("Weekly Profit Impact ($)")
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUTPUT_DIR, f"waterfall_{row['Commodity']}.png"), dpi=150, facecolor='white')
+    plt.close(fig)
 
 # ------------------------------------------------------------------------------
 # 4. OPTIMIZATION MATRIX (BCG Style)
@@ -311,9 +354,13 @@ matrix_data["Sales Lift (%)"] = (matrix_data["promo_sales"] - matrix_data["basel
 plt.figure(figsize=(10, 8))
 sns.scatterplot(data=matrix_data, x="ROI (%)", y="Sales Lift (%)", hue="Commodity", s=300, palette="viridis")
 
+# FIX #4: Data-driven thresholds using median
+median_lift = matrix_data["Sales Lift (%)"].median()
+log(f"  BCG Threshold: Median Lift = {median_lift:.1f}%")
+
 # Quadrant Lines
 plt.axvline(x=0, color='gray', linestyle='--') # Positive/Negative ROI
-plt.axhline(y=matrix_data["Sales Lift (%)"].median(), color='gray', linestyle='--')
+plt.axhline(y=median_lift, color='gray', linestyle='--', label=f'Median Lift ({median_lift:.1f}%)')
 
 # Annotations
 for i, row in matrix_data.iterrows():
@@ -322,6 +369,7 @@ for i, row in matrix_data.iterrows():
 plt.title("Promo Optimization Matrix: Sales Lift vs Profit ROI")
 plt.xlabel("Profit ROI (%) - (Net Impact / Investment)")
 plt.ylabel("Sales Lift (%) - (Volume Growth)")
+plt.legend()
 plt.savefig(os.path.join(OUTPUT_DIR, "02_promo_optimization_matrix.png"))
 plt.close()
 
@@ -337,13 +385,14 @@ for _, row in matrix_data.iterrows():
     status = ""
     action = ""
     
-    if roi > 0 and lift > 20:
+    # FIX #4: Use data-driven threshold (median) instead of hardcoded 20%
+    if roi > 0 and lift > median_lift:
         status = "⭐ Star (Hero Item)"
         action = "Maintain Frequency & Maximize Visibility"
-    elif roi > 0 and lift <= 20: 
+    elif roi > 0 and lift <= median_lift: 
         status = "🐄 Cash Cow (Profit Driver)"
         action = "Reduce Discount Depth (Maximize Margin)"
-    elif roi <= 0 and lift > 20:
+    elif roi <= 0 and lift > median_lift:
         status = "❓ Question Mark (Loss Leader)"
         action = "Investigate Cannibalization or Use as Traffic Builder Only"
     else:
@@ -355,8 +404,10 @@ for _, row in matrix_data.iterrows():
         "Role": status,
         "Strategy": action,
         "ROI": f"{roi:.1f}%",
-        "Lift": f"{lift:.1f}%"
+        "Lift": f"{lift:.1f}%",
+        "BCG Threshold (Median Lift)": f"{median_lift:.1f}%"
     })
 
 pd.DataFrame(recos).to_csv(os.path.join(RESULTS_DIR, "strategic_recommendations.csv"), index=False)
 log("Step 3 Analysis Complete!")
+log_file.close()
