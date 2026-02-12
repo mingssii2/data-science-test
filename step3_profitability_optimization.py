@@ -30,11 +30,9 @@ os.makedirs(RESULTS_DIR, exist_ok=True)
 # ------------------------------------------------------------------------------
 # 1. LOAD & PREPARE DATA
 # ------------------------------------------------------------------------------
-log_file = open("debug_step3.log", "w", encoding="utf-8")
+# Logging: stdout only (no debug file per audit recommendation)
 def log(msg):
     print(msg, flush=True)
-    log_file.write(msg + "\n")
-    log_file.flush()
 
 log("Loading data Panel...")
 # Main Sales Panel
@@ -249,13 +247,14 @@ for _, row in profit_pivot.iterrows():
     # 5. ROI Calculation
     investment = markdown_cost
     
+    # FIX: Replace arbitrary ±999% cap with meaningful metric
+    # For zero-investment cases (e.g., Display promos), use "Profit per Promo Week"
+    promo_week_count = len(promo_weekly_sales) if len(promo_weekly_sales) > 0 else 1
+    profit_per_promo_week = net_profit_impact / promo_week_count
+    
     if investment < 1: 
-        if net_profit_impact > 0:
-             ROI = 9.99
-             roi_note = "Max (No Cost)"
-        else:
-             ROI = -9.99
-             roi_note = "Min (No Cost)"
+        ROI = float('nan')  # ROI undefined when no investment
+        roi_note = f"No Cost → use Profit/Promo Week: ${profit_per_promo_week:+,.2f}"
     else:
         ROI = net_profit_impact / investment
         roi_note = "Standard"
@@ -273,7 +272,9 @@ for _, row in profit_pivot.iterrows():
         "Net Profit Impact": net_profit_impact,
         "Profit Impact ($)": net_profit_impact,
         "Investment ($)": investment,
-        "ROI (%)": ROI * 100,
+        "ROI (%)": ROI * 100 if not pd.isna(ROI) else float('nan'),
+        "Profit/Promo Week ($)": profit_per_promo_week,
+        "ROI Note": roi_note,
         "Cannibal Rate Used": cannibal_rate,
         "Halo Rate": min(0, raw_cannibal_rate),
         "P-value (Lift)": p_value,
@@ -410,4 +411,3 @@ for _, row in matrix_data.iterrows():
 
 pd.DataFrame(recos).to_csv(os.path.join(RESULTS_DIR, "strategic_recommendations.csv"), index=False)
 log("Step 3 Analysis Complete!")
-log_file.close()

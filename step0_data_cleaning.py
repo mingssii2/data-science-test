@@ -23,19 +23,21 @@ DATA_DIR = "data"
 OUTPUT_DIR = "output"
 CLEAN_DATA_DIR = os.path.join(OUTPUT_DIR, "clean_data")
 REPORT_DIR = os.path.join(OUTPUT_DIR, "reports")
-
+RESULTS_DIR  = os.path.join(OUTPUT_DIR, "results")
 os.makedirs(CLEAN_DATA_DIR, exist_ok=True)
 os.makedirs(REPORT_DIR, exist_ok=True)
+os.makedirs(RESULTS_DIR, exist_ok=True)
 
-# ── Margin Assumptions (Industry Benchmarks) ─────────────────────────────────
-COMMODITY_MARGINS = {
-    "syrups":        0.40,
-    "pasta sauce":   0.35,
-    "pancake mixes": 0.35,
-    "pasta":         0.30,
-}
-# Bonus margin for Private Label (Vertical Integration benefit)
-PRIVATE_LABEL_BONUS = 0.10
+# ── Margin Parameters (Configurable, NOT hardcoded per commodity) ─────────────
+# Rationale: Audit identified per-commodity margins as "single biggest risk".
+# Using uniform NB base + PL multiplier with sensitivity analysis.
+NB_BASE_MARGIN = 0.25           # National Brand base margin (all commodities)
+PL_MULTIPLIER  = 1.25           # Private Label = NB × multiplier (PL typically 20-30% higher)
+PL_MARGIN      = NB_BASE_MARGIN * PL_MULTIPLIER  # = 0.3125
+
+# Sensitivity Scenarios (2-axis grid: NB margin × PL multiplier)
+NB_SCENARIOS   = [0.20, 0.25, 0.30]       # NB ±5 percentage points
+PL_MULTIPLIERS = [1.10, 1.25, 1.40]       # PL multiplier range
 PRIVATE_LABEL_BRANDS = ["Private Label", "Private Label Premium"]
 
 # ── Pretty Print Helpers ──────────────────────────────────────────────────────
@@ -128,11 +130,11 @@ print_header("SECTION 6: Fixed Unit Cost Calculation")
 # 1. Determine Base Margin % per UPC
 print_subheader("Determining Base Margin %")
 
-def get_base_margin(row):
-    base = COMMODITY_MARGINS.get(row["commodity"], 0.30)
+def get_base_margin(row, nb_margin=NB_BASE_MARGIN, pl_margin=PL_MARGIN):
+    """Return margin based on brand type (NB vs PL). Parameterized for sensitivity."""
     if row["brand"] in PRIVATE_LABEL_BRANDS:
-        return base + PRIVATE_LABEL_BONUS
-    return base
+        return pl_margin
+    return nb_margin
 
 # Optimization: Determine margin at Product level first, then merge
 products_margin = products_clean[["upc", "commodity", "brand"]].drop_duplicates().copy()
@@ -187,11 +189,82 @@ analysis_df["has_any_promo"] = (
 
 
 # ==============================================================================
-#  SECTION 7: Export Clean Data & Report
+#  SECTION 7: Margin Sensitivity Analysis (2-Axis Grid)
 # ==============================================================================
-print_header("SECTION 7: Exporting Clean Data & Reports")
+print_header("SECTION 7: 2-Axis Margin Sensitivity Analysis")
+print("    Scenarios: NB margins × PL multipliers = 9 combinations")
 
-# ── 7.2 Analysis-ready dataset ───────────────────────────────────────────────
+# Tag brand type for reporting
+analysis_df["brand_type"] = np.where(
+    analysis_df["brand"].isin(PRIVATE_LABEL_BRANDS), "PL", "NB"
+)
+
+sensitivity_rows = []
+
+for nb_m in NB_SCENARIOS:
+    for pl_mult in PL_MULTIPLIERS:
+        pl_m = nb_m * pl_mult
+        scenario_name = f"NB{int(nb_m*100)}_PLx{pl_mult:.2f}"
+        print_subheader(f"Scenario: {scenario_name} (NB={nb_m:.0%}, PL={pl_m:.1%})")
+
+        # Recalculate margin per row for this scenario
+        scenario_margin = np.where(
+            analysis_df["brand_type"] == "PL", pl_m, nb_m
+        )
+        scenario_cost = analysis_df["regular_price"] * (1 - scenario_margin)
+        scenario_profit = analysis_df["dollar_sales"] - (analysis_df["units"] * scenario_cost)
+
+        # Aggregate by brand_type × commodity
+        tmp = analysis_df[["commodity", "brand_type"]].copy()
+        tmp["scenario_cost"] = scenario_cost
+        tmp["scenario_profit"] = scenario_profit
+        tmp["dollar_sales"] = analysis_df["dollar_sales"]
+        tmp["units"] = analysis_df["units"]
+
+        agg = tmp.groupby(["commodity", "brand_type"]).agg(
+            avg_unit_cost=("scenario_cost", "mean"),
+            avg_profit=("scenario_profit", "mean"),
+            total_profit=("scenario_profit", "sum"),
+            total_sales=("dollar_sales", "sum"),
+            total_units=("units", "sum"),
+            n_transactions=("scenario_profit", "count")
+        ).reset_index()
+
+        agg["scenario"] = scenario_name
+        agg["nb_margin"] = nb_m
+        agg["pl_multiplier"] = pl_mult
+        agg["pl_margin"] = pl_m
+        agg["margin_pct"] = np.where(agg["brand_type"] == "PL", pl_m, nb_m)
+        sensitivity_rows.append(agg)
+
+        print_stat(f"  Commodities × BrandType", len(agg))
+
+# Combine all scenarios
+sensitivity_df = pd.concat(sensitivity_rows, ignore_index=True)
+sens_path = os.path.join(RESULTS_DIR, "sensitivity_margin_scenarios.csv")
+sensitivity_df.to_csv(sens_path, index=False)
+print_stat("Sensitivity Scenarios saved", f"{sens_path} ({len(sensitivity_df)} rows)")
+
+# Summary: min / base / max profit per commodity × brand_type
+summary = sensitivity_df.groupby(["commodity", "brand_type"]).agg(
+    profit_min=("total_profit", "min"),
+    profit_base=("total_profit", lambda x: x.iloc[len(x)//2]),  # middle scenario
+    profit_max=("total_profit", "max"),
+    profit_range=("total_profit", lambda x: x.max() - x.min()),
+).reset_index()
+summary["range_pct"] = (summary["profit_range"] / summary["profit_base"].abs() * 100).round(1)
+
+summary_path = os.path.join(RESULTS_DIR, "sensitivity_margin_summary.csv")
+summary.to_csv(summary_path, index=False)
+print_stat("Sensitivity Summary saved", summary_path)
+print("\n    ⚠️  All downstream steps should report results as RANGE, not single number.")
+
+# ==============================================================================
+#  SECTION 8: Export Clean Data & Report
+# ==============================================================================
+print_header("SECTION 8: Exporting Clean Data & Reports")
+
+# ── 8.1 Analysis-ready dataset ───────────────────────────────────────────────
 analysis_path = os.path.join(CLEAN_DATA_DIR, "analysis_ready.csv")
 analysis_df.to_csv(analysis_path, index=False)
 print_stat("Analysis dataset saved", analysis_path)
@@ -207,13 +280,23 @@ print_stat("Product Master with Cost saved", product_master_path)
 # ==============================================================================
 #  DONE
 # ==============================================================================
-print_header("DATA CLEANING COMPLETE ✓ (Fixed Cost Model Implemented)")
+print_header("DATA CLEANING COMPLETE ✓ (Parameterized Margin Model)")
 print(f"""
+  Margin Config:
+    NB Base Margin  = {NB_BASE_MARGIN:.0%}
+    PL Multiplier   = {PL_MULTIPLIER}×
+    PL Margin       = {PL_MARGIN:.1%}
+
+  Sensitivity: {len(NB_SCENARIOS)} NB × {len(PL_MULTIPLIERS)} PL = {len(NB_SCENARIOS)*len(PL_MULTIPLIERS)} scenarios
+
   Next Steps:
   → Run step1_promo_incrementality.py  (Uses pre-calculated Unit Cost)
 
   Output Directory: {OUTPUT_DIR}/
   ├── clean_data/
-  │   ├── analysis_ready.csv (Includes 'unit_cost', 'regular_price')
+  │   ├── analysis_ready.csv (Includes 'unit_cost', 'regular_price', 'brand_type')
   │   └── products_master_with_cost.csv
+  └── results/
+      ├── sensitivity_margin_scenarios.csv (9 scenarios × commodity × brand)
+      └── sensitivity_margin_summary.csv  (range: min/base/max)
 """)

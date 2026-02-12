@@ -153,9 +153,28 @@ try:
     
     ax.axvline(0, color='black', linewidth=1, linestyle='--')
     save_plot(fig, "03_incremental_profit_leaderboard.png")
+
+    # 2c. ROI Leaderboard
+    if "ROI %" in df_sig.columns:
+        df_roi = df_sig.sort_values("ROI %", ascending=False)
+        fig, ax = plt.subplots(figsize=(12, 10))
+        
+        # Color based on ROI > 0
+        colors = [COLORS["success"] if x > 0 else COLORS["danger"] for x in df_roi["ROI %"]]
+        
+        sns.barplot(data=df_roi, y="Tactic", x="ROI %", palette=colors, ax=ax)
+        ax.set_title("Return on Investment (ROI) by Promo Tactic", fontsize=14, fontweight='bold')
+        ax.set_xlabel("ROI (%)")
+        
+        # Add labels
+        for container in ax.containers:
+            ax.bar_label(container, fmt='%.0f%%', padding=5, fontweight='bold')
+
+        ax.axvline(0, color='black', linewidth=1, linestyle='--')
+        save_plot(fig, "03b_roi_leaderboard.png")
     
 except Exception as e:
-    print(f"Skipping 02/03: {e}")
+    print(f"Skipping 02/03/03b: {e}")
 
 # ==============================================================================
 #  3. Interaction Effects
@@ -297,5 +316,126 @@ try:
     
 except Exception as e:
     print(f"Skipping 06: {e}")
+
+# ==============================================================================
+#  6. Efficiency Matrix (Strategic Quadrants)
+# ==============================================================================
+print("Generating Efficiency Matrix...")
+try:
+    if "ROI %" in df_lb.columns and "Incr Profit/Occ ($)" in df_lb.columns:
+        df_matrix = df_lb.copy()
+        
+        fig, ax = plt.subplots(figsize=(10, 8))
+        
+        # Scatter Plot
+        sns.scatterplot(data=df_matrix, x="Lift %", y="Incr Profit/Occ ($)", 
+                        size="ROI %", sizes=(50, 500), hue="ROI %", palette="viridis", 
+                        ax=ax, legend=False)
+        
+        # Add Quadrant Lines (Median or 0)
+        # Using 0 for Profit, and Median for Lift as a baseline? Or just 0 lift.
+        ax.axhline(0, color='gray', linestyle='--')
+        ax.axvline(0, color='gray', linestyle='--')
+        
+        # Labels
+        for i, row in df_matrix.iterrows():
+            # Only label top X or significant points to avoid clutter
+            if abs(row["Incr Profit/Occ ($)"]) > df_matrix["Incr Profit/Occ ($)"].quantile(0.7) or \
+               abs(row["Lift %"]) > df_matrix["Lift %"].quantile(0.7):
+                ax.text(row["Lift %"]+0.1, row["Incr Profit/Occ ($)"], row["Tactic"], 
+                        fontsize=9, alpha=0.9)
+                
+        # Annotate Quadrants
+        xlim = ax.get_xlim()
+        ylim = ax.get_ylim()
+        
+        # Top Right: Stars (High Lift, High Profit)
+        ax.text(xlim[1]*0.9, ylim[1]*0.9, "STARS\n(High Growth, High Profit)", 
+                ha='right', va='top', fontsize=12, color='green', fontweight='bold')
+        
+        # Top Left: Cash Cows (Low Lift, High Profit) - Wait, usually Low Growth.
+        # Here: Low Lift but High Profit = "Margin Builders" / "Efficiency Plays"
+        ax.text(xlim[0]*0.9, ylim[1]*0.9, "MARGIN BUILDERS\n(Efficiency)", 
+                ha='left', va='top', fontsize=10, color='blue', fontweight='bold')
+        
+        # Bottom Right: Traffic Drivers (High Lift, Low Profit)
+        ax.text(xlim[1]*0.9, ylim[0]*0.9, "TRAFFIC DRIVERS\n(Volume, Low Margin)", 
+                ha='right', va='bottom', fontsize=10, color='orange', fontweight='bold')
+                
+        # Bottom Left: Losers (Low Lift, Low Profit)
+        ax.text(xlim[0]*0.9, ylim[0]*0.9, "UNDERPERFORMERS\n(Kill/Retool)", 
+                ha='left', va='bottom', fontsize=10, color='red', fontweight='bold')
+
+        ax.set_title("Promo Strategy Matrix: Efficiency vs Effectiveness", fontsize=14, fontweight='bold')
+        save_plot(fig, "07_efficiency_matrix.png")
+
+except Exception as e:
+    print(f"Skipping 07: {e}")
+
+# ==============================================================================
+#  7. Incremental Profit Waterfall (Top Tactic)
+# ==============================================================================
+print("Generating Profit Waterfall...")
+try:
+    if "Incr Sales" in df_lb.columns and "Incr Cost" in df_lb.columns:
+        # Get Top Profit Tactic
+        top_tactic = df_lb.sort_values("Incr Profit/Occ ($)", ascending=False).iloc[0]
+        
+        tactic_name = top_tactic["Tactic"]
+        incr_sales = top_tactic["Incr Sales"] # Positive
+        incr_cost = top_tactic["Incr Cost"]   # Positive number representing cost
+        incr_profit = top_tactic["Incr Profit/Occ ($)"]
+        
+        # Waterfall Data
+        # Step 1: Sales (+X)
+        # Step 2: Cost (-Y)
+        # Step 3: Profit (=Z)
+        
+        steps = ["Inc. Sales", "Inc. Cost", "Inc. Profit"]
+        values = [incr_sales, -incr_cost, incr_profit]
+        
+        # Cumulative for waterfall logic? 
+        # Standard Waterfall: Start=0, +Sales=S, -Cost=Profit.
+        # But we want to show bars.
+        
+        fig, ax = plt.subplots(figsize=(8, 6))
+        
+        # We can use a simple bar chart with bottom parameter?
+        # Bar 1: Sales. Bottom=0. Height=Sales.
+        # Bar 2: Cost. Bottom=Sales. Height=-Cost.
+        # Bar 3: Profit. Bottom=0. Height=Profit. (Summary)
+        
+        # Bar positions
+        x_pos = [0, 1, 2]
+        
+        # Bar 1: Sales
+        ax.bar(0, incr_sales, color=COLORS['success'], label='Revenue')
+        
+        # Bar 2: Cost (Starts at Sales level, goes down)
+        ax.bar(1, -incr_cost, bottom=incr_sales, color=COLORS['danger'], label='Cost')
+        
+        # Bar 3: Profit (Starts at 0, goes up to profit)
+        ax.bar(2, incr_profit, color=COLORS['primary'], label='Net Profit')
+        
+        # Connectors (optional)
+        # Plot lines to connect steps
+        ax.plot([0, 1], [incr_sales, incr_sales], color='gray', linestyle='--')
+        ax.plot([1, 2], [incr_sales - incr_cost, incr_profit], color='gray', linestyle='--') 
+        # Wait, Sales - Cost = Profit. So the top of Cost bar should align with top of Profit bar.
+        
+        ax.set_xticks(x_pos)
+        ax.set_xticklabels(steps)
+        ax.set_ylabel("Value ($)")
+        ax.set_title(f"Profit Waterfall: {tactic_name}\n(Per Occasion)", fontsize=14, fontweight='bold')
+        
+        # Annotate values
+        for i, v in enumerate([incr_sales, -incr_cost, incr_profit]):
+            ax.text(i, v if i!=1 else (incr_sales + v/2), f"${v:,.2f}", 
+                    ha='center', va='bottom' if v>0 else 'top', fontweight='bold') # naive positioning
+                    
+        save_plot(fig, "08_incremental_profit_waterfall.png")
+
+except Exception as e:
+    print(f"Skipping 08: {e}")
 
 print("Visualizations Complete.")

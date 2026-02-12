@@ -1,13 +1,13 @@
 Tactic,Margin Scenario,Incr Profit ($)
-disp_Store_Front,15%,0.21100735109700697
-disp_Store_Front,20%,0.28134313479600914
-disp_Store_Front,30%,0.4220147021940138
-disp_Store_Front,40%,0.5626862695920184
+disp_Secondary_Location_Display,15%,0.11635642053289841
+disp_Secondary_Location_Display,20%,0.15514189404386447
+disp_Secondary_Location_Display,30%,0.23271284106579682
+disp_Secondary_Location_Display,40%,0.310283788087729
 disp_Side-Aisle_End_Cap,15%,0.1405006823493672
 disp_Side-Aisle_End_Cap,20%,0.1873342431324897
 disp_Side-Aisle_End_Cap,30%,0.2810013646987347
 disp_Side-Aisle_End_Cap,40%,0.3746684862649795
-disp_Store_Rear,15%,0.17216395768797332
-disp_Store_Rear,20%,0.22955194358396425
-disp_Store_Rear,30%,0.34432791537594654
-disp_Store_Rear,40%,0.4591038871679287
+disp_In-Aisle,15%,0.17088203494620768
+disp_In-Aisle,20%,0.22784271326160999
+disp_In-Aisle,30%,0.34176406989241526
+disp_In-Aisle,40%,0.4556854265232203

@@ -215,7 +215,10 @@ for item in res_df.to_dict('records'):
     avg_sales = treated["dollar_sales"].mean()
     lift_pct = item["Lift %"] / 100
     
-    if lift_pct <= 0:
+    # FIX: Show real negative lift (no cap at 0) to avoid survivorship bias
+    # Formula: base_sales = observed / (1 + lift), incr = observed - base
+    # Works for both positive and negative lift
+    if abs(lift_pct) < 1e-6:
         base_sales = avg_sales
         incr_sales = 0
     else:
@@ -233,7 +236,10 @@ for item in res_df.to_dict('records'):
     leaderboard.append({
         "Tactic": var_name,
         "Lift %": item["Lift %"],
+        "Incr Sales": incr_sales,
+        "Incr Cost": incr_cost,
         "Incr Profit/Occ ($)": incr_profit,
+        "ROI %": (incr_profit / incr_cost * 100) if incr_cost > 0 else 0,
         "P-value": item["P-value"]
     })
 
@@ -426,26 +432,7 @@ sensitivity_res = []
 # Incr Cost (Scenario M) = Incr Units * (Price * (1-M))
 # Incr Profit (Scenario M) = Incr Sales - Incr Cost
 
-for m in margins:
-    scenario_profit = 0
-    for idx, row in lb_df.iterrows():
-        # Get base metrics from leaderboard row calculation? 
-        # Actually LB row has 'Incr Profit' based on actual unit_cost.
-        # We can't reverse engineer easily without treated subset stats.
-        # Let's just do a rough macro calc:
-        pass 
-
-    # Better: Loop through tactics again simply
-    for tactic_row in lb_df.to_dict('records'):
-        tactic = tactic_row["Tactic"]
-        lift = tactic_row["Lift %"] / 100
-        # Recover aggregate incr sales magnitude from profit? Hard.
-        # Let's just use the LB dataframe if we added Sales there.
-        # We didn't save Incr Sales to LB csv. Let's rely on re-calculation being fast enough or skip deep detail.
-        
-        # Simplified Sensitivity: Just report impact on "Average Tactic Profitability"
-        # If Cost decreases (Margin Up), Profit Up.
-        pass
+# (Dead code removed: old loops with pass statements that did nothing)
 
 # Re-implementing simplified Sensitivity for specific tactics (Top 3)
 top_tactics = lb_df.head(3)["Tactic"].tolist()
@@ -485,5 +472,9 @@ for tactic in top_tactics:
 sens_df = pd.DataFrame(sens_data)
 sens_df.to_csv(os.path.join(RESULTS_DIR, "sensitivity_analysis.csv"), index=False)
 print_stat("Saved", "sensitivity_analysis.csv")
+
+# 7.3 Efficiency Matrix Data (Scatter)
+# We already have detailed_promo_leaderboard.csv with ROI, Profit, Lift.
+# No extra calculation needed here, Visualizer will use that.
 
 print_header("STEP 1 CALCULATION COMPLETE ✓")

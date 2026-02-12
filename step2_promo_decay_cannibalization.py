@@ -99,7 +99,7 @@ print_stat("Creating Lags", f"0 to {max(lags)} weeks")
 panel_sorted = panel.sort_values(["store", "upc", "week"])
 
 for lag in lags:
-    col_name = f"promo_lag_{lag}"
+    col_name = f"promo_t_minus_{lag}"  # Renamed for clarity: t_minus_1 = "promo 1 week ago"
     panel_sorted[col_name] = panel_sorted.groupby(["store", "upc"])["is_promo"].shift(lag).fillna(0)
     lag_cols.append(col_name)
 
@@ -136,7 +136,7 @@ model_irf = sm.OLS(Y, X).fit(cov_type='HC1')
 # Extract IRF
 irf_data = []
 for lag in lags:
-    var = f"promo_lag_{lag}_within"
+    var = f"promo_t_minus_{lag}_within"
     coef = model_irf.params[var]
     ci_lower = model_irf.conf_int().loc[var][0]
     ci_upper = model_irf.conf_int().loc[var][1]
@@ -244,8 +244,8 @@ for comm in commodities:
         
         # Item Regression for this commodity
         item_subset = panel_reg[panel_reg["commodity"] == comm].copy()
-        model_item = sm.OLS(item_subset["log_sales_within"], sm.add_constant(item_subset["promo_lag_0_within"])).fit(cov_type='HC1')
-        item_lift = (np.exp(model_item.params["promo_lag_0_within"]) - 1) * 100
+        model_item = sm.OLS(item_subset["log_sales_within"], sm.add_constant(item_subset["promo_t_minus_0_within"])).fit(cov_type='HC1')
+        item_lift = (np.exp(model_item.params["promo_t_minus_0_within"]) - 1) * 100
         
         cannibal_rate = (item_lift - cat_lift) / item_lift if item_lift > 0 else 0
         
