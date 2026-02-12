@@ -103,13 +103,50 @@ log_sales ~ β₁·Feature + β₂·Display + β₃·Coupon + β₄·log_price +
 *   **Profit Leaderboard:** จัดลำดับ Tactic ตาม "Incremental Profit per Occasion" สำเร็จ → ชี้เป้ากิจกรรมที่ "ทำแล้วรวย" vs "ทำแล้วเหนื่อยฟรี"
 *   **Commodity Sensitivity:** สินค้าแต่ละประเภทตอบสนองไม่เท่ากัน (เช่น Pasta อาจต้องส่วนลดน้อยกว่า Snacks)
 
-## 6. Key Knowledge Applied
+## 6. Visual Analysis & Chart Interpretation
+Script `step1_visualizations.py` สร้างกราฟ 8 ชนิดเพื่อยืนยันผลลัพธ์:
+
+### 6.1 Foundational Charts
+*   **00_causal_dag.png (Causal Graph):** แสดงสมมติฐานของโมเดล (DAG) ว่า Sales ถูกกระทบโดย Promo, Price, Seasonality และ Store Characteristics อย่างไร
+*   **01_raw_lift.png (Descriptive):** กราฟแท่งเบื้องต้นเปรียบเทียบยอดขายเฉลี่ย (Promo vs Non-Promo) — *ใช้ดู Trend หยาบๆ ห้ามใช้อ้างอิงผลลัพธ์จริง*
+
+### 6.2 Key Result Charts
+*   **02_causal_sales_lift.png (Volume Leaderboard):**
+    *   แสดง % Lift ที่แท้จริงหลังขจัด Seasonality แล้ว
+    *   **Insight:** Display ชนะขาด (+41.56%) ในแง่การปั่นยอดขาย
+*   **03_incremental_profit_leaderboard.png (Profit Leaderboard):**
+    *   แสดงกำไรส่วนเพิ่ม (Net Profit) ต่อการจัดโปรฯ 1 ครั้ง
+    *   **Insight:** ต้องดูว่า Display ยังคงเป็นที่ 1 หรือไม่เมื่อหัก Cost? (ถ้ากราฟแท่งเป็นสีเขียว = กำไร, สีแดง = ขาดทุน)
+
+### 6.3 Advanced Strategic Charts
+*   **04_interaction_heatmap.png (Synergy):**
+    *   แกน X/Y คือ Feature และ Display
+    *   สีเข้ม = ค่า Lift ที่สูงกว่าผลรวมปกติ (Synergy)
+    *   **Action:** จบคู่โปรฯ ที่อยู่ในโซนสีเข้มเขียว/น้ำเงิน
+*   **05_commodity_heatmap.png (Sensitivity):**
+    *   Heatmap แยกรายสินค้า (Commodity)
+    *   **Insight:** สินค้าบางตัว (เช่น Pasta Sauce) อาจตอบสนองต่อ Display ดีกว่า Feature ชัดเจน
+
+### 6.4 Decision Support Charts
+*   **07_efficiency_matrix.png (Strategy Quadrants):**
+    *   **X-axis:** Sales Lift % (ความแรง)
+    *   **Y-axis:** Incremental Profit $ (ความรวย)
+    *   **Quadrants:**
+        *   ↗️ **Stars:** ควรทำต่อ (กำไรดี ขายดี)
+        *   ↘️ **Traffic Drivers:** ขายดีแต่กำไรน้อย (ใช้ดึงคน)
+        *   ↖️ **Margin Builders:** ขายน้อยแต่กำไรดี
+        *   ↙️ **Underperformers:** ควรเลิกทำ/ปรับปรุง
+*   **08_profit_waterfall.png (Profit Breakdown):**
+    *   แสดงที่มาของกำไร: `Volume Gain` (แท่งเขียว) - `Discount Cost` (แท่งแดง) = `Net Profit` (แท่งน้ำเงิน)
+    *   ช่วยอธิบายผู้บริหารว่าทำไมยอดขายพุ่งแต่กำไรลด (เพราะแท่งแดงยาวกว่าแท่งเขียว)
+
+## 7. Key Knowledge Applied
 *   **Econometrics:** Two-Way Fixed Effects Model, Within-Transformation, Log-Log Elasticity
 *   **Causal Inference:** Treatment Effect Estimation, Confounding Control via Fixed Effects
 *   **Financial Analysis:** Contribution Margin, Profitability Modeling (Fixed Cost assumptions)
 *   **Statistical Validation:** P-value scrutiny (< 0.05), Placebo Testing, Sensitivity Analysis, Robust SE (HC1)
 
-## 7. Challenges & Solutions
+## 8. Challenges & Solutions
 | ความท้าทาย | วิธีแก้ |
 |------------|---------|
 | Feature/Display desc มีหลายรูปแบบ | สร้าง Dummy variable แยกสำหรับแต่ละ Description |
@@ -117,7 +154,7 @@ log_sales ~ β₁·Feature + β₂·Display + β₃·Coupon + β₄·log_price +
 | Commodity บางประเภทมีข้อมูลน้อย | ข้ามถ้า observations < 100 |
 | ไม่รู้ว่า Margin สมมติถูกต้องแค่ไหน | ทำ Sensitivity Analysis 4 สมมติฐาน |
 
-## 8. Detailed Action Plan
+## 9. Detailed Action Plan
 1.  **Review Leaderboard:** เปิด `detailed_promo_leaderboard.csv` → ดูอันดับกำไรส่วนเพิ่มของแต่ละ Tactic
 2.  **Assess Synergies:** ตรวจสอบ `model_interaction_effects.csv` → ว่าควรจัด Feature คู่ Display หรือไม่
 3.  **Commodity Deep Dive:** ดู `commodity_lift.csv` → เพื่อปรับ Strategy ตามกลุ่มสินค้า

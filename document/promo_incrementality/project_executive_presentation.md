@@ -37,7 +37,20 @@ Step นี้คือการเปลี่ยนเลนส์มองธ
 *   **Profit Maximization:** โยกงบไปลงใน Tactic ที่ติด Top Leaderboard — โดยเฉพาะ **Display**
 *   **Smarter Merchandising:** จัดวาง Display เฉพาะกลุ่มสินค้าที่ให้ผลตอบแทนคุ้มค่าพื้นที่
 
-## 6. Recommendation & Next Steps
+## 6. Visual Evidence (สิ่งที่กราฟบอกเรา)
+เราไม่ได้ใช้แค่ความรู้สึก แต่มี **Visual Proof** ยืนยันผลลัพธ์:
+
+### 📊 1. The Matrix (Efficiency Quadrant)
+กราฟ `07_efficiency_matrix.png` ช่วยแบ่งกลุ่มโปรโมชั่นเป็น 4 ประเภทชัดเจน:
+*   **STARS:** โปรโมชั่นที่ควร "Double Down" (อยู่มุมขวาบน)
+*   **DOGS:** โปรโมชั่นที่ควร "Kill" ทันที (อยู่มุมซ้ายล่าง)
+
+### 📉 2. The Waterfall (Profit Reality)
+กราฟ `08_profit_waterfall.png` แสดงไส้ในของกำไร:
+*   คุณจะเห็นแท่ง **"ต้นทุนส่วนลด" (Discount Cost)** ที่มักถูกซ่อนไว้
+*   พิสูจน์ให้เห็นว่าทำไมบางโปรโมชั่นยอดขายพุ่ง (แท่งเขียวสูง) แต่จบแล้วขาดทุน (เพราะแท่งแดงยาวกว่า!)
+
+## 7. Recommendation & Next Steps
 *   **ใช้ Profit Leaderboard เป็นคัมภีร์** (`detailed_promo_leaderboard.csv`) → สำหรับจัดสรรงบโปรโมชั่นรอบถัดไป
 *   **เน้น Display-First Strategy:** Display ให้ Lift สูงสุด (+41.56%) → ลงทุนกับพื้นที่โชว์ก่อน
 *   **ทำ Combo (Feature + Display)** ในกลุ่มสินค้า High Margin เพื่อ Maximize Synergy
