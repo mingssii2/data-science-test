@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-02-11 19:17:25",
+  "generated_at": "2026-02-13 00:37:32",
   "methodology": "Event Study with Event Fixed Effects",
   "n_isolated_events": 56688,
   "event_window": "t-4 to t+4",
@@ -55,8 +55,8 @@
     },
     "syrups": {
       "item_lift_pct": 6.124083916682732,
-      "category_lift_pct": 9.256311558876495,
-      "cannibalization_rate": -0.5114606012600845,
+      "category_lift_pct": 9.256311558876519,
+      "cannibalization_rate": -0.5114606012600883,
       "status": "Growth (Halo)"
     }
   }

@@ -28,6 +28,11 @@ import json
 import numpy as np
 import warnings
 
+try:
+    from adjustText import adjust_text
+except ImportError:
+    adjust_text = None
+
 warnings.filterwarnings('ignore')
 
 # ── Configuration ─────────────────────────────────────────────────────────────
@@ -239,7 +244,7 @@ try:
             
             sns.barplot(data=df_extremes, y="Variable View", x="Incr Profit/Occ ($)", hue="Variable View", palette=colors, ax=ax, legend=False)
             
-            ax.set_title("Synergy Profitability: Top 2 Winners vs Losers", fontsize=14, fontweight='bold')
+            ax.set_title("Interaction Effects: Profit Impact (All Negative)", fontsize=14, fontweight='bold')
             ax.set_xlabel("Incremental Profit per Occasion ($)")
             ax.set_ylabel("") 
             
@@ -324,6 +329,7 @@ print("Generating Efficiency Matrix...")
 try:
     if "ROI %" in df_lb.columns and "Incr Profit/Occ ($)" in df_lb.columns:
         df_matrix = df_lb.copy()
+        texts = []
         
         fig, ax = plt.subplots(figsize=(10, 8))
         
@@ -342,8 +348,12 @@ try:
             # Only label top X or significant points to avoid clutter
             if abs(row["Incr Profit/Occ ($)"]) > df_matrix["Incr Profit/Occ ($)"].quantile(0.7) or \
                abs(row["Lift %"]) > df_matrix["Lift %"].quantile(0.7):
-                ax.text(row["Lift %"]+0.1, row["Incr Profit/Occ ($)"], row["Tactic"], 
+                t = ax.text(row["Lift %"], row["Incr Profit/Occ ($)"], row["Tactic"], 
                         fontsize=9, alpha=0.9)
+                texts.append(t)
+        
+        if adjust_text:
+            adjust_text(texts, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
                 
         # Annotate Quadrants
         xlim = ax.get_xlim()

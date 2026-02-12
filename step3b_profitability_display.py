@@ -307,7 +307,10 @@ for _, row in res_df.iterrows():
     
     # Value labels
     for bar_obj, v in zip(bars, values):
-        label = f'${v:+,.0f}' if abs(v) > 0.01 else '$0'
+        if abs(v) < 10:
+            label = f'${v:+,.2f}'
+        else:
+            label = f'${v:+,.0f}'
         y_pos = bar_obj.get_y() + bar_obj.get_height() / 2
         ax.text(bar_obj.get_x() + bar_obj.get_width() / 2, y_pos, label,
                 ha='center', va='center', fontsize=10, fontweight='bold', color='white')

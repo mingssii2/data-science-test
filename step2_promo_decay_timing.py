@@ -392,6 +392,9 @@ ax.set_xticks(range(-EVENT_WINDOW, EVENT_WINDOW + 1))
 ax.set_xticklabels([f"t{t:+d}" if t != 0 else "PROMO\n(t=0)" for t in range(-EVENT_WINDOW, EVENT_WINDOW + 1)],
                     fontsize=10)
 ax.legend(fontsize=10, loc="upper right")
+# Add footnote about pre-trend
+fig.text(0.5, -0.02, "* Pre-trend lift (t-2, t-1) likely indicates anticipation effects, not causal promo impact.", 
+         ha='center', fontsize=9, style='italic', color='gray')
 save_chart(fig, "01_impulse_response_overall.png")
 
 
@@ -762,8 +765,12 @@ if not can_df.empty:
         cat_val = can_df.loc[i, "Category Lift %"]
         max_val = max(item_val, cat_val) if item_val > 0 or cat_val > 0 else 0
         
-        label_text = f"Cannib:\n{rate:.0%}"
-        color_text = COLORS["danger"] if rate > 0.5 else COLORS["success"]
+        if rate <= 0:
+            label_text = f"Category Expansion:\n{abs(rate):.0%}"
+            color_text = COLORS["success"]
+        else:
+            label_text = f"Cannib:\n{rate:.0%}"
+            color_text = COLORS["danger"]
         
         ax.text(index[i] + bar_width/2, max_val + 2, 
                 label_text, ha='center', fontsize=9, color=color_text, fontweight='bold')
