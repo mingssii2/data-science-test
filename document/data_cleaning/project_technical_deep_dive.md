@@ -3,78 +3,111 @@
 ## 1. Project Title & Metadata
 *   **Project Name:** Retail Promotion Effectiveness - Data Cleaning Pipeline
 *   **Team:** Data Science & Analytics Team
-*   **Tech Stack:** Python (Pandas, NumPy), OS Module
+*   **Tech Stack:** Python (Pandas, NumPy, Re), OS Module
 *   **Input Data:** `dh_transactions.csv`, `dh_product_lookup.csv`, `dh_causal_lookup.csv`, `dh_store_lookup.csv`
-*   **Output Data:** `clean_data/analysis_ready.csv`, `products_master_with_cost.csv`
+*   **Output Data:** `clean_data/analysis_ready.csv`, `clean_data/products_master_with_cost.csv`
 
 ## 2. Executive Summary
-เอกสารฉบับนี้อธิบายกระบวนการเตรียมและทำความสะอาดข้อมูล (Data Preparation) สำหรับโปรเจกต์วิเคราะห์ประสิทธิภาพโปรโมชั่นค้าปลีก (Retail Promotion Effectiveness) โดยเน้นไปที่การสร้างฐานข้อมูลที่มีความพร้อมสำหรับการวิเคราะห์กำไรที่แท้จริง (True Profitability) ผ่านโมเดลต้นทุนคงที่ (Fixed Cost Model) เพื่อแก้ปัญหาความผันผวนของต้นทุนในข้อมูลดิบ
+เอกสารฉบับนี้อธิบายกระบวนการเตรียมและทำความสะอาดข้อมูล (Data Preparation) สำหรับโปรเจกต์วิเคราะห์ประสิทธิภาพโปรโมชั่นค้าปลีก โดยเน้นไปที่การสร้างฐานข้อมูลที่มีความพร้อมสำหรับการวิเคราะห์ **กำไรที่แท้จริง (True Profitability)** ผ่าน **โมเดลต้นทุนคงที่ (Fixed Cost Model)** เพื่อแก้ปัญหาการขาดข้อมูลต้นทุนในข้อมูลดิบ
+
+Pipeline นี้ครอบคลุมตั้งแต่การโหลดข้อมูล 4 ตาราง → ทำความสะอาด → Merge → คำนวณต้นทุนและกำไร → สร้าง Treatment Flags → ส่งออกไฟล์พร้อมวิเคราะห์
 
 ## 3. Problem Statement (Pain Point)
-*   **Fragmented Data:** ข้อมูลกระจัดกระจายอยู่ใน 4 ตารางหลัก (Transactions, Products, Promo, Stores) ทำให้ไม่สามารถวิเคราะห์ความสัมพันธ์ข้ามมิติได้ทันที
-*   **Missing Cost Info:** ข้อมูล Transaction เดิมมีเพียงยอดขาย (Sales) แต่ไม่มีต้นทุนสินค้า (Cost) ทำให้ไม่สามารถคำนวณกำไร (Profit) ได้
-*   **Dirty Data:** ข้อมูลขนาดสินค้า (Product Size) มีความไม่สม่ำเสมอ และอาจมี Missing Values ในบางจุด
-*   **Dynamic Pricing Noise:** ราคาขายต่อหน่วย (Unit Price) มีความผันผวนสูงจากการลดราคา ทำให้ยากต่อการหากราคาตั้งต้น (Regular Price) ที่แท้จริง
+*   **Fragmented Data:** ข้อมูลกระจัดกระจายอยู่ใน 4 ตารางหลัก (Transactions, Products, Promo/Causal, Stores) ทำให้ไม่สามารถวิเคราะห์ความสัมพันธ์ข้ามมิติได้ทันที
+*   **Missing Cost Info:** ข้อมูล Transaction เดิมมีเพียงยอดขาย (`dollar_sales`) และจำนวนหน่วย (`units`) แต่ไม่มีต้นทุนสินค้า (Cost) ทำให้ไม่สามารถคำนวณกำไร (Profit) ได้
+*   **Dynamic Pricing Noise:** ราคาขายต่อหน่วย (Unit Price) มีความผันผวนสูงจากการลดราคาในช่วงโปรโมชั่น ทำให้ยากต่อการหาราคาตั้งต้น (Regular Price) ที่แท้จริง
+*   **Missing Promo Context:** ข้อมูล Feature/Display/Coupon อยู่คนละตาราง ต้องรวมเข้ากับ Transaction ก่อนจึงจะวิเคราะห์ผลโปรโมชั่นได้
 
 ## 4. Methodology & Logical Reasoning
 
 ### 4.1 Data Understanding & Loading
-โหลดข้อมูลจาก 4 แหล่งหลักเพื่อทำความเข้าใจโครงสร้าง:
-1.  **Transactions:** ข้อมูลการซื้อขายรายสัปดาห์
-2.  **Products:** รายละเอียดสินค้า (UPC, Commodity, Brand, Size)
-3.  **Causal:** ข้อมูลการส่งเสริมการขาย (Feature, Display)
-4.  **Stores:** ข้อมูลร้านค้าและภูมิภาค
+โหลดข้อมูลจาก 4 แหล่งหลัก (folder `data/`):
+1.  **Transactions** (`dh_transactions.csv`): ข้อมูลการซื้อขายรายสัปดาห์ — มี `upc`, `store`, `week`, `dollar_sales`, `units`
+2.  **Products** (`dh_product_lookup.csv`): รายละเอียดสินค้า — `upc`, `commodity`, `brand`, `product_size`
+3.  **Causal/Promo** (`dh_causal_lookup.csv`): ข้อมูลส่งเสริมการขาย — `feature_desc`, `display_desc` (ระดับ UPC-Store-Week)
+4.  **Stores** (`dh_store_lookup.csv`): ข้อมูลร้านค้าและภูมิภาค
 
-### 4.2 Product Size Standardization ("The OZ Logic")
-*   **Context:** ข้อมูลขนาดสินค้า (Product Size) ในระบบมีความหลากหลายและไม่เป็นมาตรฐาน (เช่น "16 OZ", "1 LB", "16.0 OZ", "KH# 16 OZ") ทำให้ไม่สามารถเปรียบเทียบราคาต่อหน่วย (Price per Unit) ได้อย่างถูกต้อง
-*   **Cleaning Rules Implemented:**
-    1.  **Unit Conversion:** แปลงหน่วยทั้งหมดให้เป็น **Ounces (OZ)** (เช่น 1 LB -> 16 OZ)
-    2.  **Noise Removal:** ตัด Prefix/Suffix ที่ไม่จำเป็น (เช่น "KH#", "P", "CT")
-    3.  **Fraction Handling:** แปลงเลขเศษส่วน (เช่น "1/2") ให้เป็นทศนิยม (".5")
-    4.  **Typo Correction:** แก้ไขคำผิดที่พบบ่อย (เช่น "0Z" เป็น "OZ")
-*   **Outcome:** สินค้า 99% มีขนาดมาตรฐานเป็น OZ ทำให้คำนวณ Price/OZ ได้แม่นยำ
+### 4.2 Product Size Cleaning
+*   **สิ่งที่ทำจริงใน Code:** ใช้ `.str.strip()` เพื่อตัดช่องว่างหัว-ท้ายของ `product_size` และเก็บค่าเดิมไว้ใน `product_size_original` เพื่อ Traceability
+*   **Reasoning:** ข้อมูล Product Size ที่มีช่องว่างส่วนเกินอาจทำให้การ Merge หรือ Groupby ผิดพลาด — การ Strip เป็นขั้นตอน Defensive Cleaning ที่จำเป็น
 
 ### 4.3 Data Merging Strategy
-ทำการ Merge ข้อมูลด้วยกลยุทธ์ `Left Join` โดยยึด Transaction เป็นศูนย์กลาง:
-*   `Transactions` + `Products` (on UPC)
-*   `+ Causal` (on UPC, Store, Week)
-*   `+ Stores` (on Store)
-*   **Reasoning:** เพื่อรักษาทุก Transaction ไว้ และเติม Attributes ให้ครบถ้วน หากไม่มีข้อมูล Promo ในสัปดาห์นั้นๆ ให้เติมเป็น "Not on Feature/Display"
+ทำการ Merge ข้อมูลด้วยกลยุทธ์ **Left Join** โดยยึด Transaction เป็นศูนย์กลาง:
+1.  `Transactions` + `Products` → join on `upc`
+2.  `+ Causal` → join on `upc`, `store`, `week` (เลือกเฉพาะ `feature_desc`, `display_desc`)
+3.  `+ Stores` → join on `store`
 
-### 4.4 Feature Engineering: Fixed Cost Model Implementation (Highlight)
-ส่วนที่ซับซ้อนและสำคัญที่สุดคือการประมาณการต้นทุนสินค้า (Unit Cost) เพื่อหา True Profit:
+*   **Reasoning:** ใช้ Left Join เพื่อรักษาทุก Transaction ไว้ หากสัปดาห์ไหนไม่มีข้อมูล Promo ให้เติมเป็น:
+    *   `feature_desc` → `"Not on Feature"`
+    *   `display_desc` → `"Not on Display"`
 
-1.  **Base Margin Determination:**
-    *   กำหนด Margin เริ่มต้นตามประเภทสินค้า (Commodity) โดยอ้างอิง Industry Benchmark (เช่น Syrups 40%, Pasta 30%)
-    *   **Private Label Logic:** เพิ่ม Bonus Margin อีก 10% สำหรับสินค้า Private Label เนื่องจากไม่มีค่าการตลาดและ Supply Chain สั้นกว่า
+### 4.4 Unit Price Calculation
+*   สูตร: `unit_price = dollar_sales / units` (เมื่อ `units > 0`, มิฉะนั้นเป็น `NaN`)
+*   ใช้ `np.where()` เพื่อป้องกัน Division by Zero
 
-2.  **Regular Price Estimation (The 95th Percentile Rule):**
-    *   ใช้เทคนิค `Quantile(0.95)` ของ Unit Price ในแต่ละ UPC เพื่อหาราคาปกติ
-    *   **Reasoning:** การใช้ค่า Max อาจเจอ Outlier ที่ผิดปกติ (แพงเกินจริง) ส่วนการใช้ Mean/Median จะถูกดึงลงต่ำด้วยช่วงลดราคา ดังนั้น 95th Percentile จึงเป็นตัวแทนของราคาเต็ม (Regular Price) ที่น่าเชื่อถือที่สุด
+### 4.5 Feature Engineering: Fixed Cost Model Implementation (ส่วนสำคัญที่สุด)
+การประมาณการต้นทุนสินค้า (Unit Cost) เพื่อหา True Profit ประกอบด้วย 4 ขั้นตอน:
 
-3.  **Fixed Unit Cost Calculation:**
-    *   สูตร: `Unit Cost = Regular Price * (1 - Margin %)`
-    *   **Reasoning:** เราสมมติว่าต้นทุนสินค้าคงที่ (Fixed Cost) ไม่ผันผวนตามโปรโมชั่น ทำให้เราเห็นภาพกำไรที่ลดลงจริงเมื่อมีการทำส่วนลด
+**Step 1 — Base Margin Determination:**
+*   กำหนด Margin ตามประเภทสินค้า (Commodity) โดยอ้างอิง Industry Benchmark:
 
-4.  **True Profit Calculation:**
-    *   สูตร: `Gross Profit = Sales - (Units * Unit Cost)`
-    *   ช่วยให้ระบุ Transaction ที่ "ขาดทุน" (Deep Discount) ได้อย่างแม่นยำ
+| Commodity | Base Margin |
+|-----------|-------------|
+| Syrups | 40% |
+| Pasta Sauce | 35% |
+| Pancake Mixes | 35% |
+| Pasta | 30% |
+| อื่นๆ (Default) | 30% |
+
+*   **Private Label Logic:** เพิ่ม Bonus Margin +10% สำหรับ Brand ที่เป็น `"Private Label"` หรือ `"Private Label Premium"` เนื่องจากไม่มีค่าการตลาดและ Supply Chain สั้นกว่า
+*   การคำนวณทำที่ระดับ Product Level ก่อน แล้ว Merge กลับมาที่ Transaction Level (Optimization)
+
+**Step 2 — Regular Price Estimation (95th Percentile Rule):**
+*   สูตร: `regular_price = groupby('upc')['unit_price'].quantile(0.95)`
+*   กรองราคาที่ `> 0` และ `< 100` ก่อนคำนวณ เพื่อตัด Outlier สุดขั้ว
+*   **Reasoning:** ค่า Max อาจเจอ Outlier ที่ผิดปกติ, Mean/Median ถูกดึงลงต่ำด้วยช่วงลดราคา → 95th Percentile จึงเป็นตัวแทนของ "ราคาเต็ม" ที่น่าเชื่อถือที่สุด
+*   Fallback: หากไม่มีค่า 95th Percentile ให้ใช้ `unit_price` จริงแทน
+
+**Step 3 — Fixed Unit Cost Calculation:**
+*   สูตร: `unit_cost = regular_price × (1 - base_margin_pct)`
+*   **Reasoning:** สมมติว่าต้นทุนสินค้าคงที่ (Fixed Cost) ไม่ผันผวนตามโปรโมชั่น ทำให้เห็นภาพกำไรที่เปลี่ยนแปลงจริงเมื่อมีส่วนลด
+
+**Step 4 — True Profit Calculation:**
+*   สูตร: `gross_profit_true = dollar_sales - (units × unit_cost)`
+*   ช่วยให้ระบุ Transaction ที่ **"ขาดทุน" (Negative Profit)** จาก Deep Discount ได้ทันที
+
+### 4.6 Treatment Flags (Promo Indicators)
+สร้าง Binary Flags สำหรับการวิเคราะห์ใน Step ถัดไป:
+*   `has_feature` = 1 ถ้า `feature_desc ≠ "Not on Feature"`
+*   `has_display` = 1 ถ้า `display_desc ≠ "Not on Display"`
+*   `has_any_promo` = 1 ถ้ามี Feature **หรือ** Display **หรือ** Coupon อย่างใดอย่างหนึ่ง
 
 ## 5. Technical Insights & Findings
-*   **Negative Profit Discovery:** พบ Transaction จำนวนหนึ่งที่มีผลกำไรติดลบ ซึ่งสะท้อนถึงการทำ Deep Discount ที่ราคาขายต่ำกว่าต้นทุนสินค้าจริง
-*   **Data Completeness:** สามารถคำนวณ Unit Cost ให้กับสินค้าส่วนใหญ่ได้ ทำให้ Data Set มีความสมบูรณ์พร้อมสำหรับการวิเคราะห์ ROI ใน Step ถัดไป
+*   **Negative Profit Discovery:** พบ Transaction จำนวนหนึ่งที่มีกำไรติดลบ — สะท้อนถึง Deep Discount ที่ราคาขายต่ำกว่าต้นทุนสินค้าจริง (เป็นสัญญาณเตือนสำคัญ)
+*   **Data Completeness:** สามารถคำนวณ `unit_cost` ให้กับสินค้าส่วนใหญ่ได้สำเร็จ ทำให้ Dataset พร้อมสำหรับ ROI Analysis
+*   **Product Master Export:** ส่งออก `products_master_with_cost.csv` แยกต่างหาก เพื่อให้ทีมอื่นดึงข้อมูลต้นทุนไปใช้ได้โดยไม่ต้องรัน Pipeline ใหม่
 
 ## 6. Key Knowledge Applied
-*   **Data Wrangling:** Merging, Handling Missing Values, String Manipulation
-*   **Statistical Estimation:** Percentile-based estimation for Regular Price
-*   **Domain Knowledge:** Retail Margin Logic & Private Label Economics
+*   **Data Wrangling:** Multi-table Merging (Left Join), Handling Missing Values (`fillna`)
+*   **Statistical Estimation:** Percentile-based estimation สำหรับ Regular Price
+*   **Domain Knowledge:** Retail Margin Logic, Private Label Economics, COGS Approximation
+*   **Feature Engineering:** Binary Treatment Flags สำหรับ Causal Inference ใน Step ถัดไป
 
-## 7. Detailed Action Plan
-1.  **Load Data:** อ่านไฟล์ CSV ทั้ง 4 ไฟล์
-2.  **Clean Product Size:** ลบช่องว่างและจัด Format
-3.  **Merge Dataframes:** รวมตารางตาม Key ที่กำหนด
-4.  **Apply Cost Logic:** คำนวณ Margin -> Regular Price -> Unit Cost -> Profit
-5.  **Create Flags:** สร้าง dummy patterns สำหรับ Promo (Feature, Display, Coupon)
-6.  **Export:** บันทึกไฟล์ `analysis_ready.csv` ลง `output/clean_data/`
+## 7. Challenges & Solutions
+| ความท้าทาย | วิธีแก้ |
+|------------|---------|
+| ไม่มีข้อมูล Cost จริงในข้อมูลดิบ | ใช้ Fixed Cost Model จาก Industry Benchmark Margins |
+| Regular Price ผันผวนจากโปรโมชั่น | ใช้ 95th Percentile ของ Unit Price per UPC |
+| Division by Zero ตอนคำนวณ Unit Price | ใช้ `np.where(units > 0, ...)` กรองก่อน |
+| Missing Promo Data ในบางสัปดาห์ | Fill ด้วย "Not on Feature/Display" แล้วสร้าง Binary Flag |
+
+## 8. Detailed Action Plan
+1.  **Load Data:** อ่านไฟล์ CSV ทั้ง 4 ไฟล์จาก `data/`
+2.  **Clean Products:** Strip whitespace ของ `product_size`
+3.  **Merge Dataframes:** รวมตาราง Transaction → Products → Causal → Stores
+4.  **Calculate Unit Price:** `dollar_sales / units`
+5.  **Apply Cost Logic:** Margin → Regular Price (P95) → Unit Cost → True Profit
+6.  **Create Treatment Flags:** `has_feature`, `has_display`, `has_any_promo`
+7.  **Export:** บันทึก `analysis_ready.csv` + `products_master_with_cost.csv` ลง `output/clean_data/`
 
 ---

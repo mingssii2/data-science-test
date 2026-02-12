@@ -48,9 +48,14 @@ try:
              df_step3 = pd.merge(df_step3, recos[["Commodity", "Sales Lift (%)"]], on="Commodity", how="left")
          except:
              # Fallback: Calculate from raw numbers if available in waterfall?
-             # Waterfall has Volume Effect = Baseline Profit * Sales Lift
-             # So Sales Lift = Volume Effect / Baseline Profit
-             df_step3["Sales Lift (%)"] = (df_step3["Volume Effect"] / df_step3["Baseline Profit"] * 100).fillna(0)
+             # Try to find "Lift %" or "Sales Lift (%)"
+             if "Lift %" in df_step3.columns:
+                 df_step3["Sales Lift (%)"] = df_step3["Lift %"]
+             elif "Volume Effect" in df_step3.columns and "Baseline Profit" in df_step3.columns:
+                 # ESTIMATE from Volume Effect if column missing
+                 df_step3["Sales Lift (%)"] = (df_step3["Volume Effect"] / df_step3["Baseline Profit"] * 100).fillna(0)
+             else:
+                 df_step3["Sales Lift (%)"] = 0 # Safety
              
     df_step3["Scenario"] = "All Promo"
     df_step3["Profit Impact ($)"] = df_step3["Net Profit Impact"]
