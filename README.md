@@ -14,6 +14,30 @@
 
 ---
 
+## 📦 ข้อมูลที่ต้องจัดเตรียม (Required Data Files)
+
+> [!IMPORTANT]
+> โฟลเดอร์ `data/` ไม่ได้ถูกรวมใน Git เนื่องจากไฟล์มีขนาดใหญ่ ผู้ใช้ต้อง**ดาวน์โหลดและวางไฟล์ CSV ทั้ง 4 ไฟล์**ลงในโฟลเดอร์ `data/` ด้วยตนเองก่อนรันสคริปต์
+
+```
+data/
+├── dh_transactions.csv       # ตารางธุรกรรมการซื้อขาย (~256 MB)
+├── dh_causal_lookup.csv       # ตาราง Promotion/Causal (~18 MB)
+├── dh_product_lookup.csv      # ตารางข้อมูลสินค้า (~55 KB)
+└── dh_store_lookup.csv        # ตารางข้อมูลร้านค้า (~4 KB)
+```
+
+### รายละเอียดแต่ละไฟล์
+
+| ไฟล์ | คำอธิบาย | คอลัมน์ |
+| :--- | :--- | :--- |
+| **`dh_transactions.csv`** | ข้อมูลธุรกรรมรายรายการ (Transaction-level) | `upc`, `dollar_sales`, `units`, `time_of_transaction`, `geography`, `week`, `household`, `store`, `basket`, `day`, `coupon` |
+| **`dh_causal_lookup.csv`** | ข้อมูลโปรโมชั่น/Causal ต่อสินค้า-ร้าน-สัปดาห์ | `upc`, `store`, `week`, `feature_desc`, `display_desc`, `geography` |
+| **`dh_product_lookup.csv`** | ข้อมูล Master สินค้า (Product Dimension) | `upc`, `product_description`, `commodity`, `brand`, `product_size` |
+| **`dh_store_lookup.csv`** | ข้อมูล Master ร้านค้า (Store Dimension) | `store`, `store_zip_code` |
+
+---
+
 ## 📂 โครงสร้างไฟล์และขั้นตอนการทำงาน (Workflow)
 
 โปรเจกต์แบ่งออกเป็น 4 เฟสหลัก ตามลำดับการทำงานดังนี้:

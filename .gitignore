@@ -27,7 +27,8 @@ Thumbs.db
 desktop.ini
 
 # ── Data (large files — keep raw data out of Git) ────────────────────────────
-data/*.csv
+data/
+!data/.gitkeep
 
 # ── Output (generated artifacts — reproducible, don't commit) ────────────────
 output/
