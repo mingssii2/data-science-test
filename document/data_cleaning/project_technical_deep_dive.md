@@ -49,17 +49,11 @@ Pipeline นี้ครอบคลุมตั้งแต่การโห�
 การประมาณการต้นทุนสินค้า (Unit Cost) เพื่อหา True Profit ประกอบด้วย 4 ขั้นตอน:
 
 **Step 1 — Base Margin Determination:**
-*   กำหนด Margin ตามประเภทสินค้า (Commodity) โดยอ้างอิง Industry Benchmark:
+*   **New Logic (Post-Audit Fix):** แทนที่จะใช้ Margin แบบคงที่ตามสินค้า (ซึ่งเสี่ยงต่อความผิดพลาด/Bias) เราเปลี่ยนมาใช้ **Uniform Base Margin + Multiplier** ตามคำแนะนำของทีม Audit
+*   **National Brand (NB):** กำหนด Base Margin = **25%** (0.25) สำหรับทุกสินค้า
+*   **Private Label (PL):** ใช้ Multiplier **1.25x** ของ NB (25% × 1.25 = **31.25%**) สะท้อนกำไรที่สูงกว่าของสินค้า House Brand
 
-| Commodity | Base Margin |
-|-----------|-------------|
-| Syrups | 40% |
-| Pasta Sauce | 35% |
-| Pancake Mixes | 35% |
-| Pasta | 30% |
-| อื่นๆ (Default) | 30% |
-
-*   **Private Label Logic:** เพิ่ม Bonus Margin +10% สำหรับ Brand ที่เป็น `"Private Label"` หรือ `"Private Label Premium"` เนื่องจากไม่มีค่าการตลาดและ Supply Chain สั้นกว่า
+*   **Private Label Logic:** ใช้ Logic **Multiplier 1.25x** (ไม่ใช่ Fixed Bonus) เพื่อสะท้อนโครงสร้างต้นทุนที่ต่ำกว่าของสินค้า House Brand อย่างสมเหตุสมผล (31.25% vs 25%)
 *   การคำนวณทำที่ระดับ Product Level ก่อน แล้ว Merge กลับมาที่ Transaction Level (Optimization)
 
 **Step 2 — Regular Price Estimation (95th Percentile Rule):**
@@ -96,7 +90,7 @@ Pipeline นี้ครอบคลุมตั้งแต่การโห�
 ## 7. Challenges & Solutions
 | ความท้าทาย | วิธีแก้ |
 |------------|---------|
-| ไม่มีข้อมูล Cost จริงในข้อมูลดิบ | ใช้ Fixed Cost Model จาก Industry Benchmark Margins |
+| ไม่มีข้อมูล Cost จริงในข้อมูลดิบ | ใช้ Standardized Margin Model (NB 25% / PL 31.25%) เพื่อลด Bias |
 | Regular Price ผันผวนจากโปรโมชั่น | ใช้ 95th Percentile ของ Unit Price per UPC |
 | Division by Zero ตอนคำนวณ Unit Price | ใช้ `np.where(units > 0, ...)` กรองก่อน |
 | Missing Promo Data ในบางสัปดาห์ | Fill ด้วย "Not on Feature/Display" แล้วสร้าง Binary Flag |
